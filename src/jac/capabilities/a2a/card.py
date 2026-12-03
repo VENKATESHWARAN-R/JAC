@@ -2,10 +2,11 @@
 
 The A2A spec requires every server to expose an ``AgentCard`` at
 ``/.well-known/agent-card.json``. fasta2a auto-mounts the route — we
-just supply the content. The card lists who we are (``name``,
-``description``, ``url``, ``version``), what we can do (``skills``),
-how to talk to us (``capabilities`` — streaming/push/etc.), and how
-to authenticate (``securitySchemes``).
+just supply the content. Under fasta2a 2.x / A2A v1 the card lists who
+we are (``name``, ``description``, ``version``), where to reach us
+(``supported_interfaces``), what we can do (``skills``), how to talk
+to us (``capabilities`` — streaming/push/etc.), and how to authenticate
+(``security_schemes`` + ``security_requirements``).
 
 The card always carries one generic "coding assistant" skill — the
 base offering peers can rely on regardless of local config. When the
@@ -15,12 +16,11 @@ what this JAC instance is *especially* good at. Loaded skills are
 read at :meth:`A2AServer.start` time; ``/skill reload`` while the
 server is running won't refresh the card until the server restarts.
 
-When the server runs with ``--unsafe`` we **omit** ``securitySchemes``
+When the server runs with ``--unsafe`` we **omit** security schemes
 so clients don't try to send a bearer header the server isn't going
 to accept anyway — and so the gap is visible in discovery.
 
-Streaming/push not supported in v1 (fasta2a 0.6.1 raises
-``NotImplementedError`` on ``message/stream``). Card always declares
+Streaming/push not supported in v1. Card always declares
 ``streaming: false`` and ``push_notifications: false`` honestly.
 """
 
@@ -28,7 +28,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from fasta2a.schema import AgentCapabilities, AgentCard, HttpSecurityScheme, Skill
+from fasta2a.schema import (
+    AgentCapabilities,
+    AgentCard,
+    AgentInterface,
+    HttpSecurityScheme,
+    Skill,
+)
 
 from jac import __version__
 
@@ -36,6 +42,7 @@ if TYPE_CHECKING:
     from jac.capabilities.skills import LoadedSkill
 
 _GENERIC_SKILL_ID = "jac-coding-assistant"
+_PROTOCOL_VERSION = "1.0"
 
 
 def build_agent_card(
@@ -46,15 +53,15 @@ def build_agent_card(
     description: str | None = None,
     loaded_skills: dict[str, LoadedSkill] | None = None,
 ) -> AgentCard:
-    """Build the AgentCard shape fasta2a expects.
+    """Build the AgentCard shape fasta2a 2.x / A2A v1 expects.
 
     Args:
         profile_name: active profile name; used as part of ``name`` so
             peers can tell ``jac-claude`` apart from ``jac-gateway``.
             ``None`` (raw ``--model`` REPL session) → ``jac``.
         base_url: where the server is bound (``http://host:port`` — no
-            trailing slash). Goes into ``AgentCard.url``.
-        unsafe: when ``True``, omit ``securitySchemes`` so peers know
+            trailing slash). Goes into ``supported_interfaces[0].url``.
+        unsafe: when ``True``, omit security schemes so peers know
             no bearer is required (matches the actual middleware state).
         description: optional human-readable override; defaults to a
             generic blurb pointing at the active profile.
@@ -91,15 +98,17 @@ def build_agent_card(
     card: AgentCard = {
         "name": name,
         "description": desc,
-        "url": base_url,
         "version": __version__,
-        # fasta2a 0.6.1 hardcodes 0.3.0 — we match so peers see consistent
-        # protocol_version regardless of which endpoint they query.
-        "protocol_version": "0.3.0",
+        "supported_interfaces": [
+            AgentInterface(
+                protocol_binding="JSONRPC",
+                url=base_url,
+                protocol_version=_PROTOCOL_VERSION,
+            )
+        ],
         "capabilities": AgentCapabilities(
             streaming=False,
             push_notifications=False,
-            state_transition_history=False,
         ),
         "skills": skills_list,
         "default_input_modes": ["application/json", "text/plain"],
@@ -107,15 +116,35 @@ def build_agent_card(
     }
 
     if not unsafe:
-        bearer_scheme: HttpSecurityScheme = {
-            "type": "http",
-            "scheme": "bearer",
-            "description": "Ephemeral token printed at server start; rotated on restart.",
+        # fasta2a 2 / A2A v1: SecurityScheme is a tagged wrapper, not the
+        # OpenAPI-style {type, scheme} object from 0.6.x.
+        card["security_schemes"] = {
+            "bearer": {
+                "http_auth_security_scheme": HttpSecurityScheme(
+                    scheme="bearer",
+                    description=("Ephemeral token printed at server start; rotated on restart."),
+                )
+            }
         }
-        card["security_schemes"] = {"bearer": bearer_scheme}
-        card["security"] = [{"bearer": []}]
+        card["security_requirements"] = [{"schemes": {"bearer": []}}]
 
     return card
+
+
+def card_url(card: AgentCard) -> str:
+    """Return the JSON-RPC interface URL from a v1 AgentCard."""
+    for iface in card.get("supported_interfaces") or []:
+        if isinstance(iface, dict) and iface.get("url"):
+            return str(iface["url"])
+    return ""
+
+
+def card_protocol_version(card: AgentCard) -> str:
+    """Return the protocol version advertised on the first interface."""
+    for iface in card.get("supported_interfaces") or []:
+        if isinstance(iface, dict) and iface.get("protocol_version"):
+            return str(iface["protocol_version"])
+    return _PROTOCOL_VERSION
 
 
 def _generic_skill(profile_name: str | None) -> Skill:
@@ -172,9 +201,9 @@ def card_to_summary(card: AgentCard) -> dict[str, Any]:
     caps = card.get("capabilities") or {}
     return {
         "name": card["name"],
-        "url": card["url"],
+        "url": card_url(card),
         "version": card["version"],
-        "protocol_version": card["protocol_version"],
+        "protocol_version": card_protocol_version(card),
         "streaming": bool(caps.get("streaming")),
         "skills": [s["id"] for s in card.get("skills", [])],
         "auth": "bearer" if card.get("security_schemes") else "none",

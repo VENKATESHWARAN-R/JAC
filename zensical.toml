@@ -43,6 +43,7 @@ nav = [
         { "Architecture" = "architecture.md" },
         { "Cost-efficient orchestration" = "design/cost-efficient-orchestration.md" },
         { "Web surface" = "design/web-surface.md" },
+        { "Pydantic AI v2 migration" = "design/pydantic-ai-v2-migration.md" },
         { "ACP editor surface" = "design/acp-surface.md" },
         { "Progress" = [
             { "Dashboard" = "progress.md" },

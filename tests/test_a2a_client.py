@@ -182,12 +182,15 @@ def _sample_card() -> AgentCard:
     return {
         "name": "test-peer",
         "description": "a tiny test peer",
-        "url": "http://test",
         "version": "0.0.1",
-        "protocol_version": "0.3.0",
-        "capabilities": AgentCapabilities(
-            streaming=False, push_notifications=False, state_transition_history=False
-        ),
+        "supported_interfaces": [
+            {
+                "protocol_binding": "JSONRPC",
+                "url": "http://test",
+                "protocol_version": "1.0",
+            }
+        ],
+        "capabilities": AgentCapabilities(streaming=False, push_notifications=False),
         "skills": [
             {
                 "id": "echo",
@@ -226,7 +229,7 @@ def test_discover_returns_card_with_camelcase_keys():
         card = _run(a2a_discover(reason="check the peer", url="http://peer"))
     # Tool returns spec camelCase keys
     assert card["name"] == "test-peer"
-    assert card["protocolVersion"] == "0.3.0"
+    assert card["supportedInterfaces"][0]["protocolVersion"] == "1.0"
     assert "defaultInputModes" in card
     assert card["skills"][0]["id"] == "echo"
 
@@ -343,7 +346,7 @@ def test_call_sends_message_send_with_text_part():
     body = log[0]["body"]
     assert body["method"] == "message/send"
     parts = body["params"]["message"]["parts"]
-    assert parts == [{"kind": "text", "text": "hello peer"}]
+    assert parts == [{"text": "hello peer"}]
 
 
 def test_call_injects_bearer_for_named_peer():
@@ -678,15 +681,12 @@ def test_call_attaches_file_part_with_bytes(tmp_path):
         )
 
     parts = log[0]["body"]["params"]["message"]["parts"]
-    # First part text, second the file
-    assert parts[0] == {"kind": "text", "text": "analyze this"}
+    # First part text, second the file (A2A v1 flat shape)
+    assert parts[0] == {"text": "analyze this"}
     file_part = parts[1]
-    assert file_part["kind"] == "file"
-    assert file_part["file"]["name"] == "data.csv"
-    assert file_part["file"]["mimeType"] == "text/csv"
-    assert _b64.b64decode(file_part["file"]["bytes"]).decode() == "a,b\n1,2\n"
-    # Metadata carries filename too (belt-and-braces for strict peers)
-    assert file_part["metadata"]["filename"] == "data.csv"
+    assert file_part["filename"] == "data.csv"
+    assert file_part["mediaType"] == "text/csv"
+    assert _b64.b64decode(file_part["raw"]).decode() == "a,b\n1,2\n"
 
 
 def test_call_rejects_missing_file_path(tmp_path):
@@ -734,7 +734,7 @@ def test_call_uses_octet_stream_for_unknown_extension(tmp_path):
     with _drive_via_asgi(app):
         _run(a2a_call(reason="x", peer_or_url="http://peer", message="m", files=[str(f)]))
     file_part = log[0]["body"]["params"]["message"]["parts"][1]
-    assert file_part["file"]["mimeType"] == "application/octet-stream"
+    assert file_part["mediaType"] == "application/octet-stream"
 
 
 def test_call_no_files_param_omits_file_parts():
@@ -745,7 +745,7 @@ def test_call_no_files_param_omits_file_parts():
         _run(a2a_call(reason="x", peer_or_url="http://peer", message="hi"))
     parts = log[0]["body"]["params"]["message"]["parts"]
     assert len(parts) == 1
-    assert parts[0]["kind"] == "text"
+    assert parts[0]["text"] == "hi"
 
 
 # ---------- File transfer: inbound (auto-save) ----------

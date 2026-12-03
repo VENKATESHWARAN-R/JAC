@@ -184,7 +184,7 @@ def build_gru(
     *,
     bus: EventBus | None = None,
     summarizer_model: str | None = None,
-) -> Agent[None, str]:
+) -> Agent[Any, str]:
     """Build the Gru agent.
 
     Args:
@@ -220,4 +220,7 @@ def build_gru(
     capabilities: list[Any] = list(extra_capabilities or [])
     if include_default_tools:
         capabilities.extend(_default_tool_capabilities(bus=bus, summarizer_model=summarizer_model))
-    return Agent(model, capabilities=capabilities)
+    # PAI 2 default end_strategy flipped to 'graceful' (sibling function tools
+    # still run after a successful output tool). Keep V1 'early' so shell /
+    # write / MCP side effects don't fire on a finishing turn by surprise.
+    return Agent(model, capabilities=capabilities, end_strategy="early")

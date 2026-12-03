@@ -14,7 +14,7 @@ from pathlib import Path
 
 from fasta2a.schema import agent_card_ta
 
-from jac.capabilities.a2a.card import build_agent_card, card_to_summary
+from jac.capabilities.a2a.card import build_agent_card, card_to_summary, card_url
 from jac.capabilities.skills import LoadedSkill, SkillFrontmatter
 
 
@@ -30,8 +30,8 @@ def test_card_name_without_profile_is_just_jac():
 
 def test_card_carries_url_and_protocol_version():
     card = build_agent_card(profile_name="x", base_url="http://10.0.0.1:9000", unsafe=False)
-    assert card["url"] == "http://10.0.0.1:9000"
-    assert card["protocol_version"] == "0.3.0"
+    assert card_url(card) == "http://10.0.0.1:9000"
+    assert card["supported_interfaces"][0]["protocol_version"] == "1.0"
 
 
 def test_card_advertises_no_streaming_in_v1():
@@ -39,7 +39,6 @@ def test_card_advertises_no_streaming_in_v1():
     caps = card["capabilities"]
     assert caps.get("streaming") is False
     assert caps.get("push_notifications") is False
-    assert caps.get("state_transition_history") is False
 
 
 def test_card_with_auth_declares_bearer_scheme():
@@ -47,16 +46,16 @@ def test_card_with_auth_declares_bearer_scheme():
     schemes = card.get("security_schemes")
     assert schemes is not None
     assert "bearer" in schemes
-    assert schemes["bearer"]["type"] == "http"
-    assert schemes["bearer"]["scheme"] == "bearer"
-    # Security requirements list the named scheme
-    assert {"bearer": []} in card.get("security", [])
+    http = schemes["bearer"]["http_auth_security_scheme"]
+    assert http["scheme"] == "bearer"
+    # Security requirements list the named scheme (A2A v1 wrapper shape)
+    assert {"schemes": {"bearer": []}} in card.get("security_requirements", [])
 
 
 def test_card_unsafe_omits_security_schemes():
     card = build_agent_card(profile_name="x", base_url="http://127.0.0.1:8001", unsafe=True)
     assert "security_schemes" not in card
-    assert "security" not in card
+    assert "security_requirements" not in card
 
 
 def test_card_has_exactly_one_skill_in_v1():
@@ -85,7 +84,8 @@ def test_summary_pulls_human_relevant_fields():
     assert summary["streaming"] is False
     assert summary["auth"] == "bearer"
     assert summary["skills"] == ["jac-coding-assistant"]
-    assert summary["protocol_version"] == "0.3.0"
+    assert summary["protocol_version"] == "1.0"
+    assert summary["url"] == "http://127.0.0.1:8001"
 
 
 def test_summary_marks_unsafe_no_auth():

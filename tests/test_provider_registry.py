@@ -38,7 +38,7 @@ def test_wizard_providers_includes_anthropic() -> None:
     ids = [entry[0] for entry in registry.wizard_providers()]
     assert "anthropic" in ids
     assert "google" in ids
-    assert registry.get_provider("google").prefix == "google-gla"
+    assert registry.get_provider("google").prefix == "google"
 
 
 def test_user_overlay_merges_suggested_model(

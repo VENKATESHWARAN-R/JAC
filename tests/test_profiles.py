@@ -41,7 +41,7 @@ def test_profile_default_model_picks_active_tier_first_entry() -> None:
     p = Profile(
         tiers={
             "small": ["anthropic:claude-haiku-4-5"],
-            "medium": ["anthropic:claude-sonnet-4-5", "openai:gpt-4o"],
+            "medium": ["anthropic:claude-sonnet-4-5", "openai-chat:gpt-4o"],
         },
         active_tier="medium",
     )
@@ -51,7 +51,7 @@ def test_profile_default_model_picks_active_tier_first_entry() -> None:
 def test_profile_required_env_keys_unions_across_tiers() -> None:
     p = Profile(
         tiers={
-            "small": ["openai:gpt-4o-mini", "anthropic:claude-haiku-4-5"],
+            "small": ["openai-chat:gpt-4o-mini", "anthropic:claude-haiku-4-5"],
             "medium": ["anthropic:claude-sonnet-4-5"],
         },
         active_tier="medium",

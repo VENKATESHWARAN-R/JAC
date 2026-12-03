@@ -33,25 +33,37 @@ providers:
       claude-opus-4-7: { input: 15.00, output: 75.00 }
 
   openai:
-    prefix: openai
+    # PAI 2: bare `openai:` is the Responses API. JAC's wizard defaults to
+    # Chat Completions via `openai-chat:` so coding-agent configs don't
+    # silently flip. Both prefixes share OPENAI_API_KEY.
+    prefix: openai-chat
     required_env:
       - OPENAI_API_KEY
     wizard:
-      label: OpenAI
+      label: OpenAI (Chat Completions)
       suggested_model: gpt-5
-      model_format: "openai:{model}"
+      model_format: "openai-chat:{model}"
     pricing:
       gpt-5-mini: { input: 0.25, output: 2.00 }
       gpt-5: { input: 1.25, output: 10.00 }
 
+  openai-responses:
+    prefix: openai
+    required_env:
+      - OPENAI_API_KEY
+    wizard:
+      label: OpenAI (Responses API)
+      suggested_model: gpt-5
+      model_format: "openai:{model}"
+
   google:
-    prefix: google-gla
+    prefix: google
     required_env:
       - GEMINI_API_KEY
     wizard:
       label: Google (Gemini API)
       suggested_model: gemini-3.5-flash
-      model_format: "google-gla:{model}"
+      model_format: "google:{model}"
     pricing:
       gemini-3.5-flash: { input: 0.30, output: 2.50 }
       gemini-3.5-pro: { input: 1.25, output: 10.00 }
@@ -94,6 +106,17 @@ providers:
       model_format: "gateway/{model}"
 
   google-vertex:
+    prefix: google-cloud
+    required_env: []
+
+  # Legacy PAI 1.x prefixes — credential inference only until `jac init`
+  # rewrites stored profile model ids (see migrate_pai2_provider_prefixes).
+  google-gla-legacy:
+    prefix: google-gla
+    required_env:
+      - GEMINI_API_KEY
+
+  google-vertex-legacy:
     prefix: google-vertex
     required_env: []
 

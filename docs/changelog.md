@@ -4,6 +4,22 @@ All notable changes to JAC are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.0] - 2026-12-03
+
+**v0.10.0** — deliberate **Pydantic AI 2.x** + **fasta2a 2.x** migration. Design: [`design/pydantic-ai-v2-migration.md`](design/pydantic-ai-v2-migration.md). 770 tests.
+
+### Changed
+
+- **`pydantic-ai-slim` → `>=2.78.0,<3`.** Extras: `fastmcp` → `mcp`; dropped unused `cli`. Agents set `end_strategy='early'` (preserve V1 side-effect semantics; PAI 2 default is `'graceful'`).
+- **`fasta2a[pydantic-ai]` → `>=2.1.1,<3`.** `AuditingAgentWorker.run_task` rewritten against the streaming `_run_agent` / `publish_status` choreography; fork-drift guard kept.
+- **Provider catalog (PAI 2 prefixes):** `google-gla:` → `google:`, `google-vertex:` → `google-cloud:`, wizard OpenAI defaults to `openai-chat:` (Chat Completions; bare `openai:` is Responses). Idempotent `jac init` migration rewrites stored profile model ids.
+- **A2A v1 wire shape:** AgentCard uses `supported_interfaces` + tagged `security_schemes`; message parts are flat (`{text}` / `{raw,filename,media_type}`) instead of `kind` discriminators. Inbound file parts are materialized + scrubbed before fasta2a's history converter.
+- HITL approval panel prefers `DeferredToolRequests.validated_args` when present. History crash recovery uses `is_retry()` instead of `RetryPromptPart` isinstance checks. MCP toolsets set `prefer_tasks=False` until tasks land in JAC HITL.
+
+### Fixed
+
+- (carried from 0.9.1) `jinja2` declared for web templates; `ToolCallPart` imported from `pydantic_ai.messages`.
+
 ## [0.9.1] - 2026-12-03
 
 ### Fixed
@@ -267,6 +283,7 @@ First **alpha** release (Phase 1 + Phase 1.5). Pre-1.0 API; expect breaking chan
 - Python 3.13+
 - Provider API keys (via `jac init` / `jac keys` / env)
 
+[0.10.0]: https://github.com/VENKATESHWARAN-R/JAC/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/VENKATESHWARAN-R/JAC/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/VENKATESHWARAN-R/JAC/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/VENKATESHWARAN-R/JAC/compare/v0.7.0...v0.8.0

@@ -35,6 +35,8 @@ and reuses it across all inbound calls.
 
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic_ai import Agent
 from pydantic_ai.capabilities import Instrumentation
 from pydantic_ai.models import Model
@@ -46,7 +48,7 @@ from jac.workspace.context import load_session_context
 from jac.workspace.paths import load_prompt
 
 
-def build_guest_gru(*, model: str | Model) -> Agent[None, str]:
+def build_guest_gru(*, model: str | Model) -> Agent[Any, str]:
     """Build the read-only Gru that answers inbound A2A calls.
 
     Args:
@@ -85,7 +87,12 @@ def build_guest_gru(*, model: str | Model) -> Agent[None, str]:
 
     instructions = _compose_guest_instructions()
 
-    return Agent(model, instructions=instructions, capabilities=[Instrumentation(), fs, search])
+    return Agent(
+        model,
+        instructions=instructions,
+        capabilities=[Instrumentation(), fs, search],
+        end_strategy="early",
+    )
 
 
 def _compose_guest_instructions() -> str:

@@ -177,8 +177,14 @@ def _build_worker_agent(
             capabilities=capabilities,
             output_type=[str, DeferredToolRequests],
             toolsets=[_ask_supervisor_toolset()],
+            end_strategy="early",
         )
-    return Agent(resolved.model, instructions=instructions, capabilities=capabilities)
+    return Agent(
+        resolved.model,
+        instructions=instructions,
+        capabilities=capabilities,
+        end_strategy="early",
+    )
 
 
 async def _record_run_usage(run_result: Any, resolved: _ResolvedTier) -> int:

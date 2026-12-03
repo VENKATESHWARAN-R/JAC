@@ -37,6 +37,33 @@ from jac.capabilities.a2a._files import pick_filename
 from jac.workspace import paths
 
 
+def _is_file_part(part: Mapping[str, Any]) -> bool:
+    """True for A2A v1 ``raw``/``url`` file parts or legacy ``kind: file``."""
+    if "raw" in part or "url" in part:
+        return True
+    return part.get("kind") == "file"
+
+
+def scrub_file_parts_from_task(task: Mapping[str, Any]) -> None:
+    """Drop file parts from ``task["history"]`` in place.
+
+    Called after :func:`materialize_inbound_files` so fasta2a's
+    ``build_message_history`` only sees text (and data) parts. File
+    bytes reach the guest via saved paths + an attachment prompt, not
+    as ``BinaryContent``.
+    """
+    history = task.get("history")
+    if not isinstance(history, list):
+        return
+    for message in history:
+        if not isinstance(message, dict):
+            continue
+        parts = message.get("parts")
+        if not isinstance(parts, list):
+            continue
+        message["parts"] = [p for p in parts if not (isinstance(p, dict) and _is_file_part(p))]
+
+
 def materialize_inbound_files(task: Mapping[str, Any], context_id: str) -> list[str]:
     """Save ``FileWithBytes`` parts from the latest user message to disk.
 
@@ -77,13 +104,23 @@ def materialize_inbound_files(task: Mapping[str, Any], context_id: str) -> list[
     target_dir_created = False
 
     for part in parts:
-        if not isinstance(part, dict) or part.get("kind") != "file":
+        if not isinstance(part, dict):
             continue
-        file_obj = part.get("file")
-        if not isinstance(file_obj, dict):
+        # A2A v1 flat ``raw`` parts + legacy ``kind: file`` nested shape.
+        b64: str | None = None
+        if isinstance(part.get("raw"), str) and part["raw"]:
+            b64 = part["raw"]
+            file_obj: dict[str, Any] = {
+                "name": part.get("filename"),
+                "mimeType": part.get("media_type") or part.get("mediaType"),
+            }
+        elif part.get("kind") == "file" and isinstance(part.get("file"), dict):
+            file_obj = part["file"]
+            maybe = file_obj.get("bytes")
+            b64 = maybe if isinstance(maybe, str) and maybe else None
+        else:
             continue
-        b64 = file_obj.get("bytes")
-        if not isinstance(b64, str) or not b64:
+        if not b64:
             continue  # URI variant or empty — skip in v1
         try:
             data = base64.b64decode(b64, validate=True)

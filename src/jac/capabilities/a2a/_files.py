@@ -44,12 +44,14 @@ def sanitize_filename(name: str) -> str:
 def pick_filename(file_obj: Mapping[str, Any], part: Mapping[str, Any]) -> str:
     """Choose the best-available filename and sanitize it.
 
-    Resolution order: ``file.name`` (A2A spec) → ``part.metadata.filename``
-    (JAC belt-and-braces, since fasta2a's ``FileWithBytes`` TypedDict drops
-    ``file.name``) → ``file-<uuid>.bin``. The result is always safe to join
-    under a per-task / per-context directory.
+    Resolution order (A2A v1 + legacy):
+    ``part.filename`` → ``file.name`` → ``part.metadata.filename`` →
+    ``file-<uuid>.bin``. The result is always safe to join under a
+    per-task / per-context directory.
     """
-    raw = file_obj.get("name")
+    raw = part.get("filename")
+    if not (isinstance(raw, str) and raw.strip()):
+        raw = file_obj.get("name")
     if not (isinstance(raw, str) and raw.strip()):
         meta = part.get("metadata")
         if isinstance(meta, dict):

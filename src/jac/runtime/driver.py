@@ -33,11 +33,11 @@ from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
     ModelResponse,
-    RetryPromptPart,
     TextPart,
     ToolCallPart,
     ToolReturnPart,
     UserPromptPart,
+    is_retry,
 )
 
 from jac.capabilities.history import estimate_text_tokens, estimate_tokens
@@ -233,7 +233,10 @@ def _close_open_tool_calls(messages: list[ModelMessage]) -> list[ModelMessage]:
         for part in getattr(msg, "parts", []):
             if isinstance(part, ToolCallPart):
                 calls[part.tool_call_id] = part.tool_name
-            elif isinstance(part, ToolReturnPart | RetryPromptPart):
+            elif isinstance(part, ToolReturnPart) or is_retry(part):
+                # PAI 2.60+: tool retries are ToolReturnPart(outcome='retried')
+                # (or RetryFeedbackPart via is_retry); RetryPromptPart isinstance
+                # checks match nothing. See docs/design/pydantic-ai-v2-migration.md.
                 tcid = getattr(part, "tool_call_id", None)
                 if tcid:
                     answered.add(tcid)

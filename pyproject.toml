@@ -1,16 +1,16 @@
 [project]
 name = "jac"
-version = "0.9.1"
+version = "0.10.0"
 description = "Just Another Companion/CLI — built on Pydantic AI."
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
-    # Pinned <0.7: the A2A guest worker (capabilities/a2a/server.py) forks
-    # fasta2a's AgentWorker.run_task and calls its private
-    # _response_parts_to_a2a — a minor bump could change that surface. The
-    # ceiling forces a deliberate review (+ the test_a2a_server fork-drift
-    # guard) before adopting a new minor. See review item R13.
-    "fasta2a[pydantic-ai]>=0.6.1,<0.7",
+    # Pinned <3: AuditingAgentWorker forks fasta2a's AgentWorker.run_task
+    # and calls private _response_parts_to_a2a. The ceiling + the
+    # test_a2a_server fork-drift guard force a deliberate review before
+    # a major bump. fasta2a 2.x requires pydantic-ai-slim>=2.40.
+    # See docs/design/pydantic-ai-v2-migration.md.
+    "fasta2a[pydantic-ai]>=2.1.1,<3",
     "httpx>=0.28.0",
     # Required by Starlette's Jinja2Templates (web surface). Starlette does
     # not declare jinja2 as a hard dep; without this, `uv tool install`
@@ -22,12 +22,11 @@ dependencies = [
     "logfire>=4.33.0",
     "prompt-toolkit>=3.0.52",
     "pydantic>=2.13.4",
-    # Pinned <2: JAC targets pydantic-ai 1.98.x APIs (ToolCallPart re-export
-    # from pydantic_ai.tools, fastmcp extra, etc.). `uv tool install` /
-    # `uv run --from` resolve from pyproject, not uv.lock, so an unbound
-    # `>=1.98.0` pulled 2.x and broke `jac` at import. Revisit after a
-    # deliberate V2 migration.
-    "pydantic-ai-slim[anthropic,cli,duckduckgo,fastmcp,google,logfire,mistral,openai,openrouter,tavily,web-fetch]>=1.98.0,<2",
+    # PAI 2.x: `mcp` replaces the removed `fastmcp` extra; `cli` dropped
+    # (JAC uses Typer/rich/prompt-toolkit, not PAI's CLI). Cap <3 so the
+    # next major is a deliberate review. See
+    # docs/design/pydantic-ai-v2-migration.md.
+    "pydantic-ai-slim[anthropic,duckduckgo,mcp,google,logfire,mistral,openai,openrouter,tavily,web-fetch]>=2.78.0,<3",
     "pydantic-settings[yaml]>=2.14.1",
     "rich>=15.0.0",
     "typer>=0.25.1",

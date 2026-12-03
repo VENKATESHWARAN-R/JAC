@@ -76,7 +76,6 @@ class JacFileStorage(Storage[list[ModelMessage]]):
         task: Task = {
             "id": task_id,
             "context_id": context_id,
-            "kind": "task",
             "status": TaskStatus(state="submitted", timestamp=_now_iso()),
             "history": [message],
         }

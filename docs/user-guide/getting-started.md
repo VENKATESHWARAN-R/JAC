@@ -4,7 +4,7 @@
 
 JAC (**J**ust **A**nother **C**ompanion/CLI) is a Python CLI agent built on [Pydantic AI](https://ai.pydantic.dev/). It runs on your machine with your API keys, your files, and persistent sessions per git project.
 
-**Current release:** v0.9.1. Patch over v0.9.0 that keeps `uv tool install` / `uv run --from` on pydantic-ai 1.x (JAC is not migrated to pydantic-ai 2 yet) and declares `jinja2` for the web templates. v0.9.0 added the **local-first web UI** (`jac web serve`) — a browser chat plus a full control panel over the *same* engine, tools, and approvals as the CLI — and the **SDK control plane** (`SessionController`) that lets every surface share one set of runtime mutations instead of each re-implementing them. See the [Web UI guide](web-ui.md). Earlier releases: v0.8.0 (end-stage review hardening — sub-agent `allowed_tools` sandboxing, suspend/resume sub-agent comms, the `SessionDriver` + `jac.sdk` facade), v0.7.0 (interaction modes, compaction control, the MCP loader / Phase F), v0.6.0 (workspace loose-mode, session management, memory slash commands), v0.5.0 (parallel + bidirectional sub-agents), v0.4.0 (skill loader), v0.3.0 (context-cost controls + sub-agents) — see [Implementation progress](../progress.md) for the full history.
+**Current release:** v0.10.0. Migrates JAC onto **Pydantic AI 2.x** and **fasta2a 2.x** (provider prefixes, A2A v1 card/parts, HITL/history fixes). See [`design/pydantic-ai-v2-migration.md`](../design/pydantic-ai-v2-migration.md). v0.9.0 added the **local-first web UI** (`jac web serve`) and the **SDK control plane** (`SessionController`). See the [Web UI guide](web-ui.md). Full history: [Implementation progress](../progress.md).
 
 ## Requirements
 
@@ -27,12 +27,7 @@ Upgrade later:
 uv tool upgrade jac
 ```
 
-If a fresh install fails with `ImportError: cannot import name 'ToolCallPart'` or a missing `jinja2`, you are on a pre-0.9.1 resolve that pulled pydantic-ai 2.x. Reinstall from git (or upgrade once 0.9.1 is tagged):
-
-```bash
-uv tool uninstall jac
-uv tool install "git+https://github.com/VENKATESHWARAN-R/JAC.git"
-```
+After upgrading to v0.10+, run `jac init` once so any stored profile model ids still using `google-gla:` / `openai:` get rewritten for Pydantic AI 2 prefixes.
 
 ### One-off (no install)
 
