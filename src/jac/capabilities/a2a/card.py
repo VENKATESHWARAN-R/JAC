@@ -122,9 +122,7 @@ def build_agent_card(
             "bearer": {
                 "http_auth_security_scheme": HttpSecurityScheme(
                     scheme="bearer",
-                    description=(
-                        "Ephemeral token printed at server start; rotated on restart."
-                    ),
+                    description=("Ephemeral token printed at server start; rotated on restart."),
                 )
             }
         }

@@ -61,9 +61,7 @@ def scrub_file_parts_from_task(task: Mapping[str, Any]) -> None:
         parts = message.get("parts")
         if not isinstance(parts, list):
             continue
-        message["parts"] = [
-            p for p in parts if not (isinstance(p, dict) and _is_file_part(p))
-        ]
+        message["parts"] = [p for p in parts if not (isinstance(p, dict) and _is_file_part(p))]
 
 
 def materialize_inbound_files(task: Mapping[str, Any], context_id: str) -> list[str]:

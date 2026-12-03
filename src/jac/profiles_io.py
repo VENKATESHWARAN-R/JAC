@@ -133,9 +133,7 @@ def detect_pai2_provider_prefixes() -> list[str]:
         for models in tiers.values():
             if not isinstance(models, list):
                 continue
-            if any(
-                isinstance(m, str) and _rewrite_pai2_model_id(m) != m for m in models
-            ):
+            if any(isinstance(m, str) and _rewrite_pai2_model_id(m) != m for m in models):
                 hit.append(name)
                 break
     return hit
@@ -168,9 +166,7 @@ def migrate_pai2_provider_prefixes() -> list[str]:
                 if not isinstance(models, list):
                     new_tiers[tier] = models
                     continue
-                rewritten = [
-                    _rewrite_pai2_model_id(m) if isinstance(m, str) else m for m in models
-                ]
+                rewritten = [_rewrite_pai2_model_id(m) if isinstance(m, str) else m for m in models]
                 if rewritten != models:
                     changed = True
                 new_tiers[tier] = rewritten

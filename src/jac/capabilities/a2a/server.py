@@ -203,9 +203,7 @@ class AuditingAgentWorker(AgentWorker):
 
             artifact_id = str(uuid.uuid4())
             try:
-                result, streamed = await self._run_agent(
-                    task_id, context_id, artifact_id, history
-                )
+                result, streamed = await self._run_agent(task_id, context_id, artifact_id, history)
             except Exception:
                 await self.storage.update_task(task_id, state="failed")
                 raise
