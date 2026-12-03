@@ -16,7 +16,8 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
-from pydantic_ai.tools import DeferredToolRequests, RunContext, ToolCallPart
+from pydantic_ai.messages import ToolCallPart
+from pydantic_ai.tools import DeferredToolRequests, RunContext
 
 from jac.capabilities import mcp as mcp_mod
 from jac.capabilities.mcp import (

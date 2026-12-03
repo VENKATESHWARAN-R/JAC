@@ -18,7 +18,8 @@ from typing import Any
 import logfire
 from pydantic_ai import Agent, DeferredToolRequests, RunContext
 from pydantic_ai.capabilities import Instrumentation, PrepareTools
-from pydantic_ai.tools import ToolCallPart, ToolDefinition
+from pydantic_ai.messages import ToolCallPart
+from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.toolsets import ExternalToolset
 
 from jac.runtime.sub_agent.packet import ExitStatus, SubAgentResult, SubAgentTaskPacket
