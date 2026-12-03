@@ -60,6 +60,21 @@ def test_profile_required_env_keys_unions_across_tiers() -> None:
     assert p.required_env_keys() == ["OPENAI_API_KEY", "ANTHROPIC_API_KEY"]
 
 
+def test_profile_bare_model_ids_warn_with_provider_hint() -> None:
+    p = Profile(
+        tiers={
+            "small": ["claude-haiku-5-5"],
+            "medium": ["anthropic:claude-sonnet-5-5"],
+            "large": ["claude-opus-5-5"],
+        },
+        active_tier="medium",
+    )
+    with pytest.warns(UserWarning, match="missing a provider prefix"):
+        keys = p.required_env_keys()
+    # Bare ids are skipped for credential inference; prefixed medium still counts.
+    assert keys == ["ANTHROPIC_API_KEY"]
+
+
 def test_profile_explicit_requires_env_overrides_inference() -> None:
     p = Profile(
         tiers={"medium": ["anthropic:claude-sonnet-4-5"]},

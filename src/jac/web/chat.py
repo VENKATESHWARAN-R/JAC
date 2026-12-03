@@ -36,6 +36,8 @@ import dataclasses
 import json
 from typing import Any
 
+from pydantic_ai.exceptions import UserError
+
 from jac.errors import JacConfigError
 from jac.profiles_crud import (
     get_default_profile_name,
@@ -185,6 +187,10 @@ class WebChatManager:
         ``os.environ`` before building Gru. Raises :class:`JacConfigError` (no
         default profile / missing key) — the caller turns that into a friendly
         error frame rather than a 500.
+
+        ``apply_profile_env`` clears the settings cache; without that, a prior
+        panel ``get_settings()`` call (keys/config drawers) would keep a stale
+        top-level ``model:`` (e.g. ``ollama:…``) and bind the wrong provider.
         """
         if self.profile_name is not None:
             return
@@ -199,13 +205,20 @@ class WebChatManager:
         """Build + install the engine for ``session``. Errors surface as a frame."""
         try:
             self._activate_profile()
+            # Prefer an explicit override; otherwise bind the activated profile's
+            # default model. Don't rely solely on get_settings().model — the web
+            # panel may have cached Settings before profile activation (see
+            # SessionController.switch_* which always passes model_override).
+            override = self.model_override
+            if override is None and self.profile_name is not None:
+                override = get_profile(self.profile_name).default_model()
             runtime = build_session_runtime(
                 session,
-                model_override=self.model_override,
+                model_override=override,
                 profile_name=self.profile_name,
                 restored_plan=restored_plan,
             )
-        except JacConfigError as exc:
+        except (JacConfigError, UserError) as exc:
             self.session = session
             self.runtime = None
             self.controller = None

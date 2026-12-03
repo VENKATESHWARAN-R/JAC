@@ -134,6 +134,70 @@ def test_switch_model_swaps_agent_on_success(monkeypatch: pytest.MonkeyPatch) ->
     assert mgr.model_override == "ollama:llama3.2"  # ad-hoc model, no profile
 
 
+# ---------- initial attach must not bind a stale cached settings.model ----------
+
+
+def test_ensure_started_binds_profile_model_not_stale_ollama_cache(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Regress the v0.10.0 web Ollama bug.
+
+    Sequence that used to 500: panel ``get_settings()`` caches a leftover
+    top-level ``model: ollama:…``, then chat activate sets ``JAC_MODEL`` to the
+    Anthropic profile default, then ``build_gru(model_override=None)`` still
+    reads the cached Ollama id and PAI raises ``UserError: Set OLLAMA_BASE_URL``.
+    """
+    import yaml
+
+    from jac.config import get_settings
+    from jac.profiles import Profile
+    from jac.profiles_crud import add_or_update_profile
+    from jac.web import panel
+
+    paths.USER_CONFIG_FILE.write_text(
+        yaml.safe_dump({"model": "ollama:llama3"}),
+        encoding="utf-8",
+    )
+    add_or_update_profile(
+        "claude",
+        Profile(
+            tiers={
+                "small": ["claude-haiku-5-5"],  # bare → warning only
+                "medium": ["anthropic:claude-sonnet-5-5"],
+                "large": ["claude-opus-5-5"],
+            },
+            active_tier="medium",
+        ),
+        set_default=True,
+    )
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test-not-real")
+    reset_settings_cache()
+
+    # Poison: panel reads Settings before chat activates a profile.
+    assert panel.keys_context()["backend"] == "env-only"
+    assert get_settings().model == "ollama:llama3"
+
+    captured: dict[str, object] = {}
+
+    def _fake_build_session_runtime(session, **kwargs):
+        captured["model_override"] = kwargs.get("model_override")
+        captured["profile_name"] = kwargs.get("profile_name")
+        return _fake_runtime(model_id=str(kwargs.get("model_override") or "missing"))
+
+    monkeypatch.setattr(chatmod, "build_session_runtime", _fake_build_session_runtime)
+
+    mgr = WebChatManager()
+    with pytest.warns(UserWarning, match="missing a provider prefix"):
+        asyncio.run(mgr.ensure_started())
+
+    assert captured["profile_name"] == "claude"
+    assert captured["model_override"] == "anthropic:claude-sonnet-5-5"
+    assert os.environ.get("JAC_MODEL") == "anthropic:claude-sonnet-5-5"
+    assert get_settings().model == "anthropic:claude-sonnet-5-5"
+    assert mgr.runtime is not None
+    assert mgr.runtime.model_id == "anthropic:claude-sonnet-5-5"
+
+
 # ---------- live capability reloads (control-panel edits → running session) ----------
 
 

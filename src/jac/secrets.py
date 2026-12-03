@@ -245,10 +245,20 @@ def apply_profile_env(profile_name: str, profile: Profile) -> None:
     so tier-switching mid-session never hits a missing key. Raises
     :class:`JacConfigError` listing any missing required secrets so the user
     gets one actionable error, not N.
+
+    Always clears the :func:`jac.config.get_settings` cache after writing env —
+    otherwise a surface that called ``get_settings()`` earlier (e.g. the web
+    panel before chat attach) keeps a stale ``settings.model`` and can bind
+    the wrong provider.
     """
+    from jac.config import reset_settings_cache
+
     os.environ["JAC_MODEL"] = profile.default_model()
     for k, v in profile.env.items():
         os.environ[k] = v
+    # Invalidate before credential checks so any concurrent/follow-up
+    # get_settings() sees JAC_MODEL even if we raise below.
+    reset_settings_cache()
 
     missing = _resolve_env_keys(profile.required_env_keys())
     if missing:
@@ -267,9 +277,13 @@ def apply_ad_hoc_model_env(model: str) -> None:
     model's provider prefix. Used by the ``--model`` CLI flag and by the
     in-REPL ``/model PROVIDER:ID`` slash command (Phase 1.7.c PR3).
 
-    Missing secrets are reported as one actionable error.
+    Missing secrets are reported as one actionable error. Clears the settings
+    cache so a subsequent ``get_settings().model`` reflects ``JAC_MODEL``.
     """
+    from jac.config import reset_settings_cache
+
     os.environ["JAC_MODEL"] = model
+    reset_settings_cache()
     required = get_provider_registry().required_env_for_prefix(provider_prefix(model))
     missing = _resolve_env_keys(required)
     if missing:

@@ -18,6 +18,7 @@ YAML I/O lives in :mod:`jac.profiles_io`; CRUD operations in
 from __future__ import annotations
 
 import re
+import warnings
 from typing import Annotated, Any, Literal
 
 from pydantic import (
@@ -327,6 +328,17 @@ class Profile(BaseModel):
         registry = get_provider_registry()
         seen: list[str] = []
         for model in self.all_models():
+            # Bare ids (no ``provider:`` / ``gateway/``) are not valid pydantic-ai
+            # model strings — warn with the fix instead of treating the whole
+            # name as an unknown provider prefix (``claude-haiku-5-5`` etc.).
+            if ":" not in model and not model.startswith("gateway/"):
+                warnings.warn(
+                    f"model id {model!r} is missing a provider prefix; use "
+                    f"'provider:model' (e.g. 'anthropic:{model}'). Credential "
+                    "checks and Agent construction will fail until it's fixed.",
+                    stacklevel=2,
+                )
+                continue
             for key in registry.required_env_for_prefix(provider_prefix(model)):
                 if key not in seen:
                     seen.append(key)
