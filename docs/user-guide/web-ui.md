@@ -59,6 +59,10 @@ slides in over it without ever dropping the conversation.
 - **Top-bar model/profile switcher** — change the active model or profile mid-session. This
   rebuilds Gru in place with an environment snapshot/rollback guard (a bad switch leaves the
   running agent untouched), mirroring the REPL's `/model` and `/profile`.
+- **Top-bar thinking chip** — when the active model advertises thinking/reasoning support, a
+  **think** dropdown appears next to the model chip. Levels come from the model's pydantic-ai
+  profile (`off` · `minimal` · `low` · `medium` · `high` · `xhigh` · `max`, filtered per model).
+  Changes are session-scoped (no Gru rebuild), mirroring the REPL's `/thinking`.
 
 ## The Control Panel
 

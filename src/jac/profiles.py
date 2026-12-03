@@ -32,6 +32,7 @@ from pydantic import (
 
 from jac.errors import JacConfigError
 from jac.providers.registry import get_provider_registry, provider_prefix
+from jac.runtime.thinking import THINKING_EFFORTS, ThinkingEffortValue
 
 _NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$")
 _TIER_NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9_-]*[a-z0-9])?$")
@@ -278,6 +279,13 @@ class Profile(BaseModel):
     """A2A subsystem config (D24) — peers + server defaults. Optional; the
     defaults are usable as-is so omitting the block in YAML is fine."""
 
+    thinking_effort: ThinkingEffortValue | None = None
+    """Optional default thinking / reasoning effort for this profile.
+
+    Portable PAI scale (``minimal``…``max``) or ``off``. ``None`` inherits the
+    top-level ``Settings.thinking_effort`` / provider default. Session
+    ``/thinking`` overrides this. See :mod:`jac.runtime.thinking`."""
+
     @model_validator(mode="after")
     def _validate_shape(self) -> Profile:
         if not self.tiers:
@@ -297,6 +305,15 @@ class Profile(BaseModel):
             raise ValueError(
                 f"active_tier {self.active_tier!r} is not defined in tiers "
                 f"(have: {', '.join(sorted(self.tiers))})"
+            )
+        if (
+            self.thinking_effort is not None
+            and self.thinking_effort != "off"
+            and self.thinking_effort not in THINKING_EFFORTS
+        ):
+            raise ValueError(
+                f"thinking_effort {self.thinking_effort!r} is invalid; "
+                f"use one of: off, {', '.join(THINKING_EFFORTS)}"
             )
         return self
 

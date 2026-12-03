@@ -75,6 +75,7 @@ A folder is a **project** if it has `.git` or `.agents/` at/above the CWD. Outsi
 /budget [extend [KIND] N]            # see Budget composition below
 /compact                             # summarize oldest history now (any strategy)
 /context [N|reset]                   # show/set session context budget (e.g. 400k; ceiling 512k)
+/thinking [off|minimal|low|medium|high|xhigh|max|reset]  # see Thinking composition below
 /mode [normal|plan|accept-edits]     # see Mode composition below
 /skill list|use NAME|reload          # see Skill composition below
 /mcp list|reload|enable NAME|disable NAME   # see MCP composition below
@@ -121,6 +122,23 @@ ships only with sandboxing (v2). Switching mode rebuilds Gru in place.
 
 Resolution precedence: session override (`/context`) → per-model
 `compaction.model_context_tokens` → `compaction.max_context_tokens` (default 256k).
+
+## Thinking composition
+
+Adjust the model's thinking / reasoning effort (pydantic-ai portable scale).
+Only models whose PAI profile advertises `supports_thinking` accept a set.
+
+```text
+/thinking                 # show resolved effort + allowed levels for this model
+/thinking high            # session override (applies on the next turn)
+/thinking off             # disable (or lower to minimum on always-on models)
+/thinking reset           # drop the session override
+```
+
+Resolution precedence: session (`/thinking`) → profile `thinking_effort` →
+`thinking_effort` / `JAC_THINKING_EFFORT` in settings → provider default.
+Durable defaults belong in the profile YAML or top-level config — `/thinking`
+is session-scoped like `/context`.
 
 ## Skill composition
 

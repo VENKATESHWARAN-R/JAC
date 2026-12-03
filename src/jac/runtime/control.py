@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
 from jac.config import reset_settings_cache
 from jac.errors import JacConfigError
@@ -89,6 +89,125 @@ class SessionController:
         except JacConfigError as exc:
             return ControlResult(False, str(exc))
         return self._rebuild(new_model_id=profile.default_model(), new_profile_name=name)
+
+    # ----- thinking / reasoning effort ------------------------------------
+
+    def thinking_status(self) -> ControlResult:
+        """Return the resolved thinking effort + what the active model allows."""
+        from jac.config import get_settings
+        from jac.runtime.thinking import (
+            allowed_thinking_efforts,
+            effort_display,
+            model_supports_thinking,
+            resolve_thinking_effort,
+            thinking_always_on,
+            thinking_source_label,
+        )
+
+        rt = self.runtime
+        settings_effort = get_settings().thinking_effort
+        profile_effort = (
+            rt.active_profile.thinking_effort if rt.active_profile is not None else None
+        )
+        current = resolve_thinking_effort(
+            profile_effort=profile_effort, settings_effort=settings_effort
+        )
+        return ControlResult(
+            True,
+            f"thinking effort: {effort_display(current)} "
+            f"({thinking_source_label(profile_effort=profile_effort, settings_effort=settings_effort)})",
+            data={
+                "thinking_effort": current,
+                "allowed": allowed_thinking_efforts(rt.model_id),
+                "supports_thinking": model_supports_thinking(rt.model_id),
+                "always_on": thinking_always_on(rt.model_id),
+            },
+        )
+
+    def set_thinking_effort(self, effort: str | None) -> ControlResult:
+        """Set or clear the session thinking-effort override (no Gru rebuild).
+
+        ``effort`` is a PAI level (``minimal``…``max``), ``off``, or a reset
+        token (``reset`` / ``default`` / ``clear`` / ``None``) to drop the
+        session override. Applied on the next turn via ``model_settings``.
+        """
+        from jac.config import get_settings
+        from jac.runtime.thinking import (
+            THINKING_EFFORTS,
+            allowed_thinking_efforts,
+            effort_display,
+            model_supports_thinking,
+            parse_thinking_effort,
+            resolve_thinking_effort,
+            set_session_thinking_override,
+            thinking_always_on,
+            thinking_source_label,
+        )
+
+        rt = self.runtime
+        if effort is None or str(effort).strip() == "":
+            return self.thinking_status()
+
+        parsed = parse_thinking_effort(str(effort))
+        if parsed == "":
+            return ControlResult(False, "empty thinking effort")
+
+        # Unrecognized token (parse returns the raw string for unknowns).
+        known = {"off", *THINKING_EFFORTS}
+        if isinstance(parsed, str) and parsed not in known:
+            allowed = allowed_thinking_efforts(rt.model_id) or ["off", *THINKING_EFFORTS]
+            return ControlResult(
+                False,
+                f"unknown thinking effort {effort!r}; choose one of: {', '.join(allowed)}",
+            )
+
+        if not model_supports_thinking(rt.model_id):
+            return ControlResult(
+                False,
+                f"model {rt.model_id} does not advertise thinking/reasoning support "
+                "(pydantic-ai profile supports_thinking=false)",
+            )
+
+        if parsed is None:
+            set_session_thinking_override(None)
+            settings_effort = get_settings().thinking_effort
+            profile_effort = (
+                rt.active_profile.thinking_effort if rt.active_profile is not None else None
+            )
+            current = resolve_thinking_effort(
+                profile_effort=profile_effort, settings_effort=settings_effort
+            )
+            return ControlResult(
+                True,
+                f"thinking effort reset — now {effort_display(current)} "
+                f"({thinking_source_label(profile_effort=profile_effort, settings_effort=settings_effort)})",
+                data={"thinking_effort": current, "session_override": None},
+            )
+
+        allowed = allowed_thinking_efforts(rt.model_id)
+        if (
+            allowed
+            and parsed not in allowed
+            and not (parsed == "off" and thinking_always_on(rt.model_id))
+        ):
+            return ControlResult(
+                False,
+                f"thinking effort {parsed!r} is not available for {rt.model_id}; "
+                f"choose one of: {', '.join(allowed)}",
+            )
+
+        from jac.runtime.thinking import ThinkingEffortValue
+
+        value = cast(ThinkingEffortValue, parsed)
+        set_session_thinking_override(value)
+        msg = f"thinking effort → {value}"
+        if value == "off" and thinking_always_on(rt.model_id):
+            msg += " (model always thinks — this lowers effort to the minimum)"
+        return ControlResult(
+            True,
+            msg,
+            data={"thinking_effort": value, "session_override": value},
+        )
 
     # ----- toolset refresh (no model/profile change) ----------------------
 
@@ -234,6 +353,10 @@ class SessionController:
         rt.model_id = new_model_id
         rt.active_profile = target_profile
         rt.profile_name = target_profile_name
+        # Keep the driver's live ids in sync so per-turn thinking resolution
+        # uses the post-switch model/profile (not the boot-time ones).
+        rt.driver.model_id = new_model_id
+        rt.driver.profile_name = target_profile_name
 
         a2a = rt.a2a_capability
         if a2a is not None:

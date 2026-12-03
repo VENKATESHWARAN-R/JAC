@@ -485,7 +485,16 @@ class WebChatManager:
         return await self.send(body)
 
     def switcher_options(self) -> dict[str, Any]:
-        """Data for the top-bar profile/model dropdowns (profiles + tier models)."""
+        """Data for the top-bar profile/model/thinking dropdowns."""
+        from jac.config import get_settings
+        from jac.runtime.thinking import (
+            allowed_thinking_efforts,
+            effort_display,
+            model_supports_thinking,
+            resolve_thinking_effort,
+            thinking_always_on,
+        )
+
         try:
             profile_names = list(list_profiles().keys())
         except JacConfigError:
@@ -512,11 +521,65 @@ class WebChatManager:
         current_model = self.runtime.model_id if self.runtime else None
         if current_model is None and profile is not None:
             current_model = profile.default_model()
+
+        profile_effort = profile.thinking_effort if profile is not None else None
+        settings_effort = get_settings().thinking_effort
+        current_thinking = resolve_thinking_effort(
+            profile_effort=profile_effort, settings_effort=settings_effort
+        )
+        supports = bool(current_model and model_supports_thinking(current_model))
         return {
             "profiles": profile_names,
             "current_profile": current_profile,
             "models": models,
             "current_model": current_model,
+            "thinking_efforts": allowed_thinking_efforts(current_model or "") if supports else [],
+            "current_thinking": current_thinking,
+            "current_thinking_label": effort_display(current_thinking),
+            "supports_thinking": supports,
+            "thinking_always_on": (thinking_always_on(current_model) if current_model else False),
+        }
+
+    async def set_thinking_effort(self, effort: str) -> dict[str, Any]:
+        """Set session thinking effort via the control plane (no Gru rebuild)."""
+        async with self._start_lock:
+            await self._ensure_started_locked()
+            if self.runtime is None or self.controller is None:
+                return {
+                    "ok": False,
+                    "reason": "no model bound — configure a profile under Profiles",
+                }
+            if self._busy:
+                return {
+                    "ok": False,
+                    "reason": "a turn is in progress — try again after it finishes",
+                }
+            result = self.controller.set_thinking_effort(effort)
+        if not result.ok:
+            self._emit(
+                {
+                    "type": "Notice",
+                    "level": "warn",
+                    "text": f"thinking effort failed: {result.message}",
+                }
+            )
+            return {"ok": False, "reason": result.message}
+        data = result.data or {}
+        label = data.get("thinking_effort")
+        self._emit({"type": "Notice", "text": result.message})
+        self._emit(
+            {
+                "type": "ThinkingEffortChanged",
+                "thinking_effort": label,
+                "label": "default" if label is None else str(label),
+            }
+        )
+        return {
+            "ok": True,
+            "thinking_effort": label,
+            "label": "default" if label is None else str(label),
+            "model": self.runtime.model_id if self.runtime else None,
+            "profile": self.profile_name,
         }
 
     # ----- SSE -----

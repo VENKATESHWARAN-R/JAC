@@ -4,6 +4,17 @@ All notable changes to JAC are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0] - 2026-12-03
+
+### Added
+
+- **Thinking / reasoning effort control** across CLI, web, and SDK — reuses pydantic-ai's portable `ModelSettings.thinking` scale (`off` · `minimal` · `low` · `medium` · `high` · `xhigh` · `max`).
+  - Precedence: session override → profile `thinking_effort` → `Settings.thinking_effort` / `JAC_THINKING_EFFORT` → provider default.
+  - CLI: `/thinking` show · `/thinking high` set · `/thinking reset`; status bar `think:` when non-default.
+  - Web: top-bar **think** chip (hidden when the active model has no thinking support); `POST /chat/thinking`.
+  - SDK: `SessionController.set_thinking_effort` / `thinking_status`, plus `set_session_thinking_override` / `model_supports_thinking` / `allowed_thinking_efforts` on `jac.sdk`.
+  - Menus filter levels from the model's PAI profile (`supports_thinking`, OpenAI effort sets, Anthropic xhigh/max flags, etc.). Always-on models still accept `off` as "lowest effort".
+
 ## [0.10.1] - 2026-12-03
 
 ### Fixed
@@ -290,6 +301,7 @@ First **alpha** release (Phase 1 + Phase 1.5). Pre-1.0 API; expect breaking chan
 - Python 3.13+
 - Provider API keys (via `jac init` / `jac keys` / env)
 
+[0.11.0]: https://github.com/VENKATESHWARAN-R/JAC/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/VENKATESHWARAN-R/JAC/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/VENKATESHWARAN-R/JAC/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/VENKATESHWARAN-R/JAC/compare/v0.9.0...v0.9.1

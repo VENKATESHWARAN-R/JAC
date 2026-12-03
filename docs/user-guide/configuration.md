@@ -42,6 +42,7 @@ profiles:
 - **`active_tier`** — which tier Gru uses on REPL start (`JAC_MODEL` = that tier's first model).
 - **`env`** — non-secret vars injected on profile activation (e.g. `OLLAMA_BASE_URL`).
 - **`requires_env`** — optional explicit list of secret env vars; if omitted, inferred from all tier models via `providers.yaml`.
+- **`thinking_effort`** (optional) — default thinking / reasoning effort for this profile: `off` · `minimal` · `low` · `medium` · `high` · `xhigh` · `max`. Uses pydantic-ai's portable `ModelSettings.thinking` scale. Omit to inherit the top-level setting / provider default. Session `/thinking` (CLI) or the web **think** chip overrides this.
 
 ### Managing profiles
 
@@ -55,6 +56,18 @@ jac profiles remove NAME  # removes profile; stored keys kept
 In the REPL: `/profile` lists; `/profile NAME` switches (rebuilds Gru with env snapshot/rollback on failure).
 
 `/model` switches the concrete model for the session without changing the default profile — see [CLI reference](cli-reference.md).
+
+### Thinking / reasoning effort
+
+JAC reuses pydantic-ai's unified thinking scale (no second remapping layer). Providers map it themselves (Anthropic adaptive effort / budget tokens, OpenAI `reasoning_effort`, Google thinking level/budget, …).
+
+| Layer | How to set |
+| --- | --- |
+| Session | `/thinking <level>` · web top-bar **think** chip · `SessionController.set_thinking_effort` |
+| Profile | `thinking_effort:` under the profile in `config.yaml` |
+| Global | top-level `thinking_effort:` in YAML, or `JAC_THINKING_EFFORT=high` |
+
+Precedence (highest first): **session → profile → settings → provider default**. When the active model does not advertise `supports_thinking`, the setting is omitted (and `/thinking` refuses to set). Always-on models still accept `off` as "lowest effort".
 
 ### Provider catalog
 

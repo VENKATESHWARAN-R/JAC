@@ -1,6 +1,6 @@
 # Codebase map
 
-> **Audience:** contributors navigating `src/jac/` as built in **v0.10.1**.
+> **Audience:** contributors navigating `src/jac/` as built in **v0.11.0**.
 
 Package root: `src/jac/`. Console entry: `jac.cli.app:main` (`pyproject.toml`).
 
@@ -14,7 +14,7 @@ For the rules behind this layout — what goes where, slash-vs-capability, when 
 
 ```text
 src/jac/
-├── __init__.py              # __version__ = "0.10.1"
+├── __init__.py              # __version__ = "0.11.0"
 ├── __main__.py              # python -m jac
 ├── config.py                # Settings, CompactionSettings, BudgetSettings, CostSettings
 ├── errors.py                # JacConfigError
@@ -53,6 +53,7 @@ src/jac/
 │           ├── tokens.py    # /tokens
 │           ├── compact.py   # /compact (D20)
 │           ├── context.py   # /context (D20 budget override)
+│           ├── thinking.py  # /thinking (PAI reasoning effort)
 │           ├── mode.py      # /mode normal|plan|accept-edits (D23)
 │           ├── memory.py    # /memory (read-only view)
 │           ├── memory_edit.py  # /remember + /forget (D14 user-driven edits)
@@ -77,7 +78,8 @@ src/jac/
 ├── runtime/
 │   ├── gru.py               # build_gru, _default_tool_capabilities, sub_agent_capabilities
 │   ├── bootstrap.py         # build_session_runtime — shared engine wiring (CLI + web), D48
-│   ├── control.py           # SessionController — surface-agnostic runtime mutations (switch/MCP/skills), D49
+│   ├── control.py           # SessionController — surface-agnostic runtime mutations (switch/MCP/skills/thinking), D49
+│   ├── thinking.py          # thinking effort resolve + PAI ModelSettings bridge
 │   ├── driver.py            # SessionDriver — surface-agnostic turn pipeline + budget guards (R5)
 │   ├── session.py           # Session persistence, plan.json, delete/prune
 │   ├── events.py            # Typed JacEvent union + EventBus
@@ -168,6 +170,7 @@ drift-guarded by `just drift`.
 | `/tokens` | `handlers/tokens.py` | Detailed usage counters |
 | `/compact` | `handlers/compact.py` | Force a summarizing compaction now (D20) |
 | `/context [N\|reset]` | `handlers/context.py` | Show / override the session context budget (D20) |
+| `/thinking [level\|reset]` | `handlers/thinking.py` | Show / set session thinking effort (PAI `ModelSettings.thinking`) |
 | `/mode [normal\|plan\|accept-edits]` | `handlers/mode.py` | Switch interaction mode (D23) |
 | `/memory [user\|project]` | `handlers/memory.py` | Read-only view of stored memory (D14) |
 | `/remember` | `handlers/memory_edit.py` | User-driven memory write (no model call, D14) |

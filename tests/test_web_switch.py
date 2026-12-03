@@ -90,8 +90,19 @@ def test_switch_model_without_profile_is_graceful() -> None:
 
 def test_switcher_options_shape_without_profile() -> None:
     opts = WebChatManager().switcher_options()
-    assert set(opts) == {"profiles", "current_profile", "models", "current_model"}
+    assert {
+        "profiles",
+        "current_profile",
+        "models",
+        "current_model",
+        "thinking_efforts",
+        "current_thinking",
+        "current_thinking_label",
+        "supports_thinking",
+        "thinking_always_on",
+    } <= set(opts)
     assert opts["models"] == []
+    assert opts["thinking_efforts"] == []
 
 
 # ---------- the rebuild guard (now via the shared control plane) ----------
@@ -234,7 +245,15 @@ def test_switcher_route_shape() -> None:
     client = TestClient(create_app())
     resp = client.get("/chat/switcher")
     assert resp.status_code == 200
-    assert set(resp.json()) == {"profiles", "current_profile", "models", "current_model"}
+    body = resp.json()
+    assert {
+        "profiles",
+        "current_profile",
+        "models",
+        "current_model",
+        "thinking_efforts",
+        "supports_thinking",
+    } <= set(body)
 
 
 def test_switch_routes_graceful_without_model() -> None:

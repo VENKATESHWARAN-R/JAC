@@ -39,6 +39,7 @@ from pydantic_ai.messages import (
     UserPromptPart,
     is_retry,
 )
+from pydantic_ai.settings import ModelSettings
 
 from jac.capabilities.history import estimate_text_tokens, estimate_tokens
 from jac.config import get_settings, resolve_context_budget
@@ -102,6 +103,35 @@ class SessionDriver:
     gru: Agent
     bus: EventBus
     usage_tracker: UsageTracker | None = None
+    # Live model/profile ids — bootstrap sets them; SessionController keeps
+    # them in sync on switch so each turn resolves thinking against the
+    # *current* model (not a stale closure over the boot-time ids).
+    model_id: str | None = None
+    profile_name: str | None = None
+
+    def _turn_model_settings(self) -> ModelSettings | None:
+        from jac.config import get_settings
+        from jac.errors import JacConfigError
+        from jac.profiles_crud import get_profile
+        from jac.runtime.thinking import (
+            resolve_thinking_effort_for,
+            thinking_to_model_settings,
+        )
+
+        if not self.model_id or self.model_id == "unknown":
+            return None
+        profile_effort = None
+        if self.profile_name:
+            try:
+                profile_effort = get_profile(self.profile_name).thinking_effort
+            except JacConfigError:
+                profile_effort = None
+        effort = resolve_thinking_effort_for(
+            self.model_id,
+            profile_effort=profile_effort,
+            settings_effort=get_settings().thinking_effort,
+        )
+        return thinking_to_model_settings(effort)
 
     async def run_turn(
         self,
@@ -126,12 +156,19 @@ class SessionDriver:
         the recorded usage are identical.
         """
         captured: list[ModelMessage] = []
+        model_settings = self._turn_model_settings()
         with capture_run_messages() as msgs:
             try:
                 if stream:
-                    result = await self._run_streamed(text, message_history)
+                    result = await self._run_streamed(
+                        text, message_history, model_settings=model_settings
+                    )
                 else:
-                    result = await self.gru.run(text, message_history=message_history)
+                    result = await self.gru.run(
+                        text,
+                        message_history=message_history,
+                        model_settings=model_settings,
+                    )
             except Exception as exc:
                 captured = list(msgs)
                 await self.bus.emit(RunFailed(error=str(exc)))
@@ -152,13 +189,21 @@ class SessionDriver:
             )
         return TurnResult(message_history=result.all_messages(), output=output)
 
-    async def _run_streamed(self, text: str, message_history: list[ModelMessage]) -> _RunOutcome:
+    async def _run_streamed(
+        self,
+        text: str,
+        message_history: list[ModelMessage],
+        *,
+        model_settings: ModelSettings | None = None,
+    ) -> _RunOutcome:
         """Drive the model via ``run_stream``, emitting :class:`TextDelta` for
         each new chunk of output text. Returns a :class:`_RunOutcome` so the
         caller's usage + history bookkeeping is identical to the plain path
         (``StreamedRunResult`` exposes output via ``get_output()``, not a
         ``.output`` attribute)."""
-        async with self.gru.run_stream(text, message_history=message_history) as stream_result:
+        async with self.gru.run_stream(
+            text, message_history=message_history, model_settings=model_settings
+        ) as stream_result:
             seen = 0
             # ``stream_text(delta=False)`` yields the cumulative text; we diff
             # against what we've already emitted so each TextDelta is the new
