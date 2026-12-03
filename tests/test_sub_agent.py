@@ -1668,7 +1668,8 @@ async def test_approval_request_carries_agent_label() -> None:
     not the default Gru. The renderer reads this to title the panel."""
     import asyncio as _asyncio
 
-    from pydantic_ai.tools import DeferredToolRequests, ToolCallPart
+    from pydantic_ai.messages import ToolCallPart
+    from pydantic_ai.tools import DeferredToolRequests
 
     from jac.runtime.approval import make_approval_handler
     from jac.runtime.events import ApprovalRequest, ApprovalResponse, EventBus

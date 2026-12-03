@@ -1,6 +1,6 @@
 [project]
 name = "jac"
-version = "0.9.0"
+version = "0.9.1"
 description = "Just Another Companion/CLI — built on Pydantic AI."
 readme = "README.md"
 requires-python = ">=3.13"
@@ -12,11 +12,22 @@ dependencies = [
     # guard) before adopting a new minor. See review item R13.
     "fasta2a[pydantic-ai]>=0.6.1,<0.7",
     "httpx>=0.28.0",
+    # Required by Starlette's Jinja2Templates (web surface). Starlette does
+    # not declare jinja2 as a hard dep; without this, `uv tool install`
+    # (which ignores uv.lock) omits it and `jac web serve` / import paths
+    # that touch templates fail. Docs tooling (zensical) also needs it, but
+    # that only covers `uv sync --group dev`.
+    "jinja2>=3.1",
     "keyring>=25.0",
     "logfire>=4.33.0",
     "prompt-toolkit>=3.0.52",
     "pydantic>=2.13.4",
-    "pydantic-ai-slim[anthropic,cli,duckduckgo,fastmcp,google,logfire,mistral,openai,openrouter,tavily,web-fetch]>=1.98.0",
+    # Pinned <2: JAC targets pydantic-ai 1.98.x APIs (ToolCallPart re-export
+    # from pydantic_ai.tools, fastmcp extra, etc.). `uv tool install` /
+    # `uv run --from` resolve from pyproject, not uv.lock, so an unbound
+    # `>=1.98.0` pulled 2.x and broke `jac` at import. Revisit after a
+    # deliberate V2 migration.
+    "pydantic-ai-slim[anthropic,cli,duckduckgo,fastmcp,google,logfire,mistral,openai,openrouter,tavily,web-fetch]>=1.98.0,<2",
     "pydantic-settings[yaml]>=2.14.1",
     "rich>=15.0.0",
     "typer>=0.25.1",
