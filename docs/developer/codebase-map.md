@@ -1,6 +1,6 @@
 # Codebase map
 
-> **Audience:** contributors navigating `src/jac/` as built in **v0.10.0**.
+> **Audience:** contributors navigating `src/jac/` as built in **v0.10.1**.
 
 Package root: `src/jac/`. Console entry: `jac.cli.app:main` (`pyproject.toml`).
 
@@ -14,7 +14,7 @@ For the rules behind this layout — what goes where, slash-vs-capability, when 
 
 ```text
 src/jac/
-├── __init__.py              # __version__ = "0.10.0"
+├── __init__.py              # __version__ = "0.10.1"
 ├── __main__.py              # python -m jac
 ├── config.py                # Settings, CompactionSettings, BudgetSettings, CostSettings
 ├── errors.py                # JacConfigError

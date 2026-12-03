@@ -4,6 +4,13 @@ All notable changes to JAC are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.1] - 2026-12-03
+
+### Fixed
+
+- **`jac web serve` chat no longer binds a stale top-level `model:` (often `ollama:…`) after profile activation.** Panel drawers call `get_settings()` before chat starts; the cached Settings ignored the profile's `JAC_MODEL`. `apply_profile_env` / `apply_ad_hoc_model_env` now clear the settings cache, and web attach passes the profile default as an explicit `model_override`. Provider construction errors (`UserError`) surface as chat Error frames instead of ASGI 500s.
+- Clearer warning when a profile tier lists a bare model id (`claude-haiku-5-5`) instead of `provider:model` (`anthropic:claude-haiku-5-5`).
+
 ## [0.10.0] - 2026-12-03
 
 **v0.10.0** — deliberate **Pydantic AI 2.x** + **fasta2a 2.x** migration. Design: [`design/pydantic-ai-v2-migration.md`](design/pydantic-ai-v2-migration.md). 770 tests.
@@ -283,6 +290,7 @@ First **alpha** release (Phase 1 + Phase 1.5). Pre-1.0 API; expect breaking chan
 - Python 3.13+
 - Provider API keys (via `jac init` / `jac keys` / env)
 
+[0.10.1]: https://github.com/VENKATESHWARAN-R/JAC/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/VENKATESHWARAN-R/JAC/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/VENKATESHWARAN-R/JAC/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/VENKATESHWARAN-R/JAC/compare/v0.8.0...v0.9.0
