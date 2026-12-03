@@ -193,6 +193,32 @@ def _format_mode_segment() -> str:
     return f'<style fg="ansiyellow">mode:</style><style fg="{color}">{label}</style>'
 
 
+def _format_thinking_segment(state: StatusState) -> str:
+    """Show ``think:<level>`` when a non-default effort is resolved. Hidden when unset."""
+    from jac.config import get_settings
+    from jac.runtime.thinking import (
+        effort_display,
+        get_session_thinking_override,
+        model_supports_thinking,
+        resolve_thinking_effort,
+    )
+
+    if not state.model_id or not model_supports_thinking(state.model_id):
+        return ""
+    profile_effort = state.profile.thinking_effort if state.profile is not None else None
+    settings_effort = get_settings().thinking_effort
+    # Only show when the user (or config) actually chose something — quiet by default.
+    if (
+        get_session_thinking_override() is None
+        and profile_effort is None
+        and settings_effort is None
+    ):
+        return ""
+    effort = resolve_thinking_effort(profile_effort=profile_effort, settings_effort=settings_effort)
+    label = escape(effort_display(effort))
+    return f'<style fg="ansiyellow">think:</style><style fg="ansiwhite">{label}</style>'
+
+
 def _format_overflow_segment(pct: int) -> str:
     """Loud red marker when the ``sliding`` strategy is actively over budget.
 
@@ -296,6 +322,7 @@ def format_toolbar(state: StatusState) -> HTML:
         _format_mode_segment(),
         _format_profile_segment(state),
         _format_model_segment(state),
+        _format_thinking_segment(state),
         _format_branch_segment(branch, dirty),
         _format_ctx_segment(used, budget, exact=exact),
         _format_overflow_segment(pct),

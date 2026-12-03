@@ -202,7 +202,13 @@ def build_session_runtime(
     )
     a2a_capability.usage_tracker = usage_tracker
 
-    driver = SessionDriver(gru=gru, bus=bus, usage_tracker=usage_tracker)
+    driver = SessionDriver(
+        gru=gru,
+        bus=bus,
+        usage_tracker=usage_tracker,
+        model_id=model_id,
+        profile_name=profile_name,
+    )
 
     persisted_capabilities = [
         hooks,

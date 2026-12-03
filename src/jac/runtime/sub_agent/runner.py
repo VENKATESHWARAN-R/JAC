@@ -170,6 +170,24 @@ def _build_worker_agent(
         capabilities.append(PrepareTools(tools_filter))
 
     instructions = _render_packet(packet, cap.base_prompt, load_agents_context())
+    # Inherit the main session's resolved thinking effort so minions match Gru.
+    model_settings = None
+    try:
+        from jac.config import get_settings
+        from jac.runtime.thinking import (
+            resolve_thinking_effort_for,
+            thinking_to_model_settings,
+        )
+
+        model_settings = thinking_to_model_settings(
+            resolve_thinking_effort_for(
+                resolved.model,
+                profile_effort=cap.profile.thinking_effort,
+                settings_effort=get_settings().thinking_effort,
+            )
+        )
+    except Exception:
+        model_settings = None
     if bidirectional:
         return Agent(
             resolved.model,
@@ -177,12 +195,14 @@ def _build_worker_agent(
             capabilities=capabilities,
             output_type=[str, DeferredToolRequests],
             toolsets=[_ask_supervisor_toolset()],
+            model_settings=model_settings,
             end_strategy="early",
         )
     return Agent(
         resolved.model,
         instructions=instructions,
         capabilities=capabilities,
+        model_settings=model_settings,
         end_strategy="early",
     )
 

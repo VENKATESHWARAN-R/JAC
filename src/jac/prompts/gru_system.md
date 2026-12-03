@@ -614,6 +614,10 @@ Currently available:
   in every compaction strategy.
 - `/context [N | reset]` — show or set this session's context-window budget
   (e.g. `/context 400k`; ceiling 512k). `reset` drops the session override.
+- `/thinking [off|minimal|low|medium|high|xhigh|max|reset]` — show or set
+  this session's thinking / reasoning effort (pydantic-ai portable scale).
+  Only models that advertise thinking support accept a set; `reset` drops
+  the session override.
 - `/mode [normal|plan|accept-edits]` — switch interaction mode. **plan**:
   every state-changing tool call is blocked, so you plan instead of executing
   (use the plan/update_plan checklist and present the plan). **accept-edits**:

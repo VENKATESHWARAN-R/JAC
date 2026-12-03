@@ -13,6 +13,11 @@
 secrets:
   backend: keyring
 
+# Optional global default for thinking / reasoning effort (PAI portable scale):
+#   thinking_effort: high   # or off|minimal|low|medium|xhigh|max
+# Omit to leave the provider default alone. Profiles may set thinking_effort
+# too; session /thinking (CLI) and the web think chip override both.
+
 compaction:
   # How to stay within budget:
   #   auto    — summarize the oldest slice at auto_compact_pct (also via /compact)

@@ -26,6 +26,7 @@ from pydantic_settings import (
     SettingsConfigDict,
 )
 
+from jac.runtime.thinking import ThinkingEffortValue
 from jac.workspace.config_loader import jac_config_sources
 
 SecretBackendName = Literal["keyring", "dotenv", "env-only"]
@@ -293,6 +294,16 @@ class Settings(BaseSettings):
 
     cost: CostSettings = Field(default_factory=CostSettings)
     """Tool-result post-processor (Phase A.1). See :class:`CostSettings`."""
+
+    thinking_effort: ThinkingEffortValue | None = None
+    """Default thinking / reasoning effort for models that support it.
+
+    Uses pydantic-ai's portable scale: ``minimal`` · ``low`` · ``medium`` ·
+    ``high`` · ``xhigh`` · ``max``, or ``off`` to disable (maps to
+    ``thinking=False``). ``None`` leaves the provider default alone.
+
+    Overridden by a profile's ``thinking_effort``, then by a session
+    ``/thinking`` (or web / SDK) override. Env: ``JAC_THINKING_EFFORT``."""
 
     @classmethod
     def settings_customise_sources(

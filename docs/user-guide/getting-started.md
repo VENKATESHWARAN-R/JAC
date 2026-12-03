@@ -4,7 +4,7 @@
 
 JAC (**J**ust **A**nother **C**ompanion/CLI) is a Python CLI agent built on [Pydantic AI](https://ai.pydantic.dev/). It runs on your machine with your API keys, your files, and persistent sessions per git project.
 
-**Current release:** v0.10.1. Built on **Pydantic AI 2.x** / **fasta2a 2.x** (v0.10.0); this patch fixes web chat binding a stale top-level `model:` after profile activation. See [`design/pydantic-ai-v2-migration.md`](../design/pydantic-ai-v2-migration.md). v0.9.0 added the **local-first web UI** (`jac web serve`) and the **SDK control plane** (`SessionController`). See the [Web UI guide](web-ui.md). Full history: [Implementation progress](../progress.md).
+**Current release:** v0.11.0. Adds **thinking / reasoning effort** control (CLI `/thinking`, web chip, SDK) on top of the **Pydantic AI 2.x** / **fasta2a 2.x** stack. See [`design/pydantic-ai-v2-migration.md`](../design/pydantic-ai-v2-migration.md). v0.9.0 added the **local-first web UI** (`jac web serve`) and the **SDK control plane** (`SessionController`). See the [Web UI guide](web-ui.md). Full history: [Implementation progress](../progress.md).
 
 ## Requirements
 

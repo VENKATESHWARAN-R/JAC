@@ -491,6 +491,12 @@ async def chat_switch_profile(request: Request) -> Response:
     return JSONResponse(await get_manager().switch_profile(str(data.get("profile", ""))))
 
 
+async def chat_thinking(request: Request) -> Response:
+    """Set or reset this session's thinking / reasoning effort."""
+    data = await request.json()
+    return JSONResponse(await get_manager().set_thinking_effort(str(data.get("effort", ""))))
+
+
 async def chat_use_skill(request: Request) -> Response:
     """Run a turn seeded with a loaded skill's body (mirrors CLI ``/skill use``)."""
     data = await request.json()
@@ -552,6 +558,7 @@ def create_app() -> Starlette:
         Route("/chat/switcher", chat_switcher, name="chat_switcher"),
         Route("/chat/switch-model", chat_switch_model, methods=["POST"]),
         Route("/chat/switch-profile", chat_switch_profile, methods=["POST"]),
+        Route("/chat/thinking", chat_thinking, methods=["POST"]),
         Route("/chat/use-skill", chat_use_skill, methods=["POST"]),
         Mount("/static", StaticFiles(directory=str(_STATIC_DIR)), name="static"),
     ]
