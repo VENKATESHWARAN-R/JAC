@@ -25,7 +25,12 @@ from rich.prompt import Confirm, Prompt
 from jac.errors import JacConfigError
 from jac.profiles import Profile, validate_profile_name
 from jac.profiles_crud import add_or_update_profile, list_profiles
-from jac.profiles_io import detect_old_profiles, migrate_old_profiles
+from jac.profiles_io import (
+    detect_old_profiles,
+    detect_pai2_provider_prefixes,
+    migrate_old_profiles,
+    migrate_pai2_provider_prefixes,
+)
 from jac.providers.registry import get_provider_registry
 from jac.secrets import SecretBackendName, get_backend
 from jac.workspace import paths
@@ -103,6 +108,7 @@ def _run_pending_migrations() -> None:
     before touching files.
     """
     _migrate_pre_d22_profiles()
+    _migrate_pai2_provider_prefixes()
     # Add future migrations below, oldest → newest.
 
 
@@ -133,6 +139,39 @@ def _migrate_pre_d22_profiles() -> None:
 
     migrated = migrate_old_profiles()
     console.print(f"[green]✓[/green] migrated {len(migrated)} profile(s): {', '.join(migrated)}\n")
+
+
+def _migrate_pai2_provider_prefixes() -> None:
+    """Rewrite google-gla: / google-vertex: / openai: model ids for PAI 2."""
+    old = detect_pai2_provider_prefixes()
+    if not old:
+        return
+
+    listed = ", ".join(f"[bold]{n}[/bold]" for n in old)
+    console.print(
+        Panel.fit(
+            "[bold yellow]Pydantic AI 2 provider prefixes[/bold yellow]\n\n"
+            f"Profile(s) {listed} still use pre-PAI-2 model prefixes.\n"
+            "JAC will rewrite:\n"
+            "  [bold]google-gla:[/bold] → [bold]google:[/bold]\n"
+            "  [bold]google-vertex:[/bold] → [bold]google-cloud:[/bold]\n"
+            "  [bold]openai:[/bold] → [bold]openai-chat:[/bold] "
+            "(Chat Completions; bare openai: is now Responses)\n\n"
+            "Gateway / OpenRouter ids are left unchanged.",
+            border_style="yellow",
+        )
+    )
+    if not Confirm.ask("Migrate now?", default=True):
+        raise JacConfigError(
+            "PAI-2 provider prefixes not migrated. Re-run `jac init` or hand-edit "
+            f"{paths.USER_CONFIG_FILE} (see docs/design/pydantic-ai-v2-migration.md)."
+        )
+
+    migrated = migrate_pai2_provider_prefixes()
+    console.print(
+        f"[green]✓[/green] rewritten provider prefixes in {len(migrated)} profile(s): "
+        f"{', '.join(migrated)}\n"
+    )
 
 
 # ---------- steps ----------

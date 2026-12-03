@@ -93,6 +93,99 @@ def migrate_old_profiles() -> list[str]:
     return migrated
 
 
+# PAI 2 provider-prefix renames. Applied to every model id in every profile
+# tier list. Gateway / openrouter forms that embed a colon after a slash
+# (``gateway/openai:gpt-5``) are left alone — the gateway prefix owns them.
+_PAI2_PREFIX_REWRITES: tuple[tuple[str, str], ...] = (
+    ("google-gla:", "google:"),
+    ("google-vertex:", "google-cloud:"),
+    ("openai:", "openai-chat:"),
+)
+
+
+def _rewrite_pai2_model_id(model_id: str) -> str:
+    """Rewrite one model id for PAI 2 provider prefixes, or return unchanged."""
+    if model_id.startswith("gateway/") or model_id.startswith("openrouter:"):
+        return model_id
+    for old, new in _PAI2_PREFIX_REWRITES:
+        if model_id.startswith(old):
+            return new + model_id[len(old) :]
+    return model_id
+
+
+def detect_pai2_provider_prefixes() -> list[str]:
+    """Return profile names that still use pre-PAI-2 provider prefixes."""
+    raw = _load_raw_config()
+    profiles_raw = raw.get("profiles", {}) or {}
+    if not isinstance(profiles_raw, dict):
+        return []
+    hit: list[str] = []
+    for name, payload in profiles_raw.items():
+        if not isinstance(payload, dict):
+            continue
+        tiers = payload.get("tiers")
+        if not isinstance(tiers, dict):
+            # Pre-D22 ``model:`` shape — migrate_old_profiles handles it first.
+            model = payload.get("model")
+            if isinstance(model, str) and _rewrite_pai2_model_id(model) != model:
+                hit.append(name)
+            continue
+        for models in tiers.values():
+            if not isinstance(models, list):
+                continue
+            if any(
+                isinstance(m, str) and _rewrite_pai2_model_id(m) != m for m in models
+            ):
+                hit.append(name)
+                break
+    return hit
+
+
+def migrate_pai2_provider_prefixes() -> list[str]:
+    """Rewrite stored profile model ids for PAI 2 provider prefixes.
+
+    Idempotent. Returns the list of profile names that changed.
+    """
+    raw = _load_raw_config()
+    profiles_raw = raw.get("profiles", {}) or {}
+    if not isinstance(profiles_raw, dict):
+        return []
+
+    migrated: list[str] = []
+    for name, payload in list(profiles_raw.items()):
+        if not isinstance(payload, dict):
+            continue
+        changed = False
+        if isinstance(payload.get("model"), str):
+            new_model = _rewrite_pai2_model_id(payload["model"])
+            if new_model != payload["model"]:
+                payload["model"] = new_model
+                changed = True
+        tiers = payload.get("tiers")
+        if isinstance(tiers, dict):
+            new_tiers: dict[str, Any] = {}
+            for tier, models in tiers.items():
+                if not isinstance(models, list):
+                    new_tiers[tier] = models
+                    continue
+                rewritten = [
+                    _rewrite_pai2_model_id(m) if isinstance(m, str) else m for m in models
+                ]
+                if rewritten != models:
+                    changed = True
+                new_tiers[tier] = rewritten
+            if changed:
+                payload["tiers"] = new_tiers
+        if changed:
+            profiles_raw[name] = payload
+            migrated.append(name)
+
+    if migrated:
+        raw["profiles"] = profiles_raw
+        _save_raw_config(raw)
+    return migrated
+
+
 def profile_to_yaml(profile: Profile) -> str:
     """Serialize a single profile to YAML (just the inner block).
 

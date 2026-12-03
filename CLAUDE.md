@@ -37,7 +37,7 @@ Long-form docs live under [`docs/`](docs/) and are published as a Zensical site 
 ## Stack
 
 - **Python 3.13**, managed with `uv` (`uv.lock` committed).
-- **Pydantic AI** (`pydantic-ai-slim` with anthropic/openai/google/openrouter/mistral providers, plus duckduckgo, fastmcp, evals).
+- **Pydantic AI 2.x** (`pydantic-ai-slim` with anthropic/openai/google/openrouter/mistral providers, plus duckduckgo, mcp, tavily, web-fetch, logfire).
 - **Logfire** for tracing — every model call, tool call, sub-agent spawn, and memory write must be instrumented.
 - **typer + rich + prompt-toolkit** for the CLI surface.
 - **fasta2a** for A2A (Phase 4; server-side only — outbound is a bespoke HTTP toolset).

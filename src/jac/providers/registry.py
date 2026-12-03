@@ -41,7 +41,7 @@ class ProviderSpec(BaseModel):
     """One provider entry in the catalog."""
 
     prefix: str
-    """Pydantic-ai model id prefix (e.g. ``anthropic``, ``google-gla``, ``gateway``)."""
+    """Pydantic-ai model id prefix (e.g. ``anthropic``, ``google``, ``gateway``)."""
 
     required_env: list[str] = Field(default_factory=list)
     wizard: WizardSpec | None = None

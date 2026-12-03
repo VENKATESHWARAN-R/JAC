@@ -99,9 +99,9 @@ Mechanism: `tests/eval/` directory, `just eval` recipe (separate from `just chec
 
 Tracked in `progress.md` under Phase 7. No new phase number because trajectory eval is ongoing rather than time-boxed.
 
-## Harness alignment — what we reuse vs build (added 2026-05-27)
+## Harness alignment — what we reuse vs build (added 2026-05-27; refreshed 2026-12-03)
 
-The Pydantic AI Harness ([README capability matrix](https://github.com/pydantic/pydantic-ai-harness)) overlaps substantially with JAC's roadmap. Most of the overlap is *PR-tracked* in Harness, not stable release — but the upstream gravity is real and we should track it deliberately rather than discover it after building something twice.
+The Pydantic AI Harness ([docs](https://pydantic.dev/docs/ai/harness/)) now ships as a versioned package co-released with pydantic-ai 2 (100+ capabilities). JAC's PAI 2 migration (v0.10.0) deliberately **does not** take a hard harness dependency — cherry-pick follow-ups are listed in [`design/pydantic-ai-v2-migration.md`](design/pydantic-ai-v2-migration.md). The table below remains the ownership policy.
 
 **Capabilities we ship today that Harness covers via WIP PR:**
 

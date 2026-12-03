@@ -434,12 +434,13 @@ def build_outbound_tools(
                 auth_headers = await strategy.headers_for()
                 headers.update(auth_headers)
 
-        parts: list[Any] = [{"kind": "text", "text": message}]
+        # fasta2a 2 / A2A v1: parts are flat (``{text: ...}`` / ``{raw: ...}``);
+        # Message no longer carries a ``kind`` discriminator.
+        parts: list[Any] = [{"text": message}]
         parts.extend(file_parts)
         msg: Message = {
             "role": "user",
             "parts": parts,
-            "kind": "message",
             "message_id": str(uuid.uuid4()),
         }
         if context_id:
@@ -669,34 +670,24 @@ def _task_state(envelope: dict[str, Any]) -> str | None:
 
 
 def _build_file_parts(file_paths: list[str]) -> list[dict[str, Any]]:
-    """Read ``file_paths`` and turn each into an A2A ``FilePart`` dict.
+    """Read ``file_paths`` and turn each into an A2A v1 file ``Part`` dict.
 
-    Spec shape (camelCase on the wire — fasta2a's TypeAdapter handles
-    the snake→camel alias mapping when we dump, but we author in spec
-    form here for clarity):
+    fasta2a 2 / A2A v1 shape (snake_case here; camelCase on the wire via
+    the TypeAdapter):
 
     .. code-block:: json
 
         {
-          "kind": "file",
-          "file": {
-            "name": "data.csv",
-            "mimeType": "text/csv",
-            "bytes": "BASE64..."
-          },
-          "metadata": {"filename": "data.csv"}
+          "raw": "BASE64...",
+          "filename": "data.csv",
+          "media_type": "text/csv"
         }
-
-    The duplicate filename in ``metadata`` is belt-and-braces: fasta2a's
-    TypedDict for ``FileWithBytes`` doesn't formally include ``name``,
-    so a strict peer could in theory strip it. ``metadata`` is in the
-    base part schema and always survives.
 
     Args:
         file_paths: list of filesystem paths (absolute or relative).
 
     Returns:
-        A list of ready-to-serialize FilePart dicts.
+        A list of ready-to-serialize file Part dicts.
 
     Raises:
         JacConfigError: missing path, not a regular file, or size cap
@@ -721,16 +712,11 @@ def _build_file_parts(file_paths: list[str]) -> list[dict[str, Any]]:
         mime, _ = mimetypes.guess_type(path.name)
         if mime is None:
             mime = "application/octet-stream"
-        file_obj: dict[str, Any] = {
-            "name": path.name,
-            "mimeType": mime,
-            "bytes": encoded,
-        }
         parts.append(
             {
-                "kind": "file",
-                "file": file_obj,
-                "metadata": {"filename": path.name},
+                "raw": encoded,
+                "filename": path.name,
+                "media_type": mime,
             }
         )
     return parts
@@ -783,13 +769,24 @@ def _save_inbound_files(envelope: dict[str, Any]) -> list[str]:
     saved_paths: list[str] = []
 
     for part in candidate_parts:
-        if not isinstance(part, dict) or part.get("kind") != "file":
+        if not isinstance(part, dict):
             continue
-        file_obj = part.get("file")
-        if not isinstance(file_obj, dict):
+        # A2A v1: inline bytes live on ``raw``; legacy kind/file shape still
+        # accepted so older peers don't silently drop attachments.
+        b64: str | None = None
+        if isinstance(part.get("raw"), str) and part["raw"]:
+            b64 = part["raw"]
+            file_obj: dict[str, Any] = {
+                "name": part.get("filename"),
+                "mimeType": part.get("media_type") or part.get("mediaType"),
+            }
+        elif part.get("kind") == "file" and isinstance(part.get("file"), dict):
+            file_obj = part["file"]
+            maybe = file_obj.get("bytes")
+            b64 = maybe if isinstance(maybe, str) and maybe else None
+        else:
             continue
-        b64 = file_obj.get("bytes")
-        if not isinstance(b64, str) or not b64:
+        if not b64:
             continue  # URI variant or empty bytes — skip
 
         try:

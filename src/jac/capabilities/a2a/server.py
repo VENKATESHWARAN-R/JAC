@@ -55,10 +55,11 @@ from jac.capabilities.a2a.auth import (
     peer_id_from_token,
     redact_token,
 )
-from jac.capabilities.a2a.card import build_agent_card
+from jac.capabilities.a2a.card import build_agent_card, card_url
 from jac.capabilities.a2a.guest_files import (
     build_attachment_prompt,
     materialize_inbound_files,
+    scrub_file_parts_from_task,
     strip_binary_content_from_history,
 )
 from jac.capabilities.a2a.storage import JacFileStorage
@@ -142,12 +143,14 @@ class AuditingAgentWorker(AgentWorker):
     async def run_task(self, params: TaskSendParams) -> None:
         """Run one inbound A2A task with audit + bus + usage tracking.
 
-        Mirrors fasta2a's ``AgentWorker.run_task`` storage/state choreography
-        — we re-implement it (rather than ``super().run_task()``) so we can
-        capture the agent's ``result.usage()`` between the run and the
-        storage-update calls. The duplication is intentional and small;
-        if fasta2a's worker grows new responsibilities (streaming, partial
-        results), we'll feel it via the test suite and update here.
+        Mirrors fasta2a 2.x ``AgentWorker.run_task`` (streaming via
+        ``_run_agent``, ``publish_status`` / ``publish_artifact``) — we
+        re-implement rather than ``super().run_task()`` so we can (a)
+        materialize inbound file attachments before the model sees them
+        and (b) capture ``result.usage`` between the run and storage
+        updates. The fork-drift guard in ``tests/test_a2a_server.py``
+        asserts ``_response_parts_to_a2a`` still exists. See
+        ``docs/design/pydantic-ai-v2-migration.md``.
         """
         message_text = _extract_text(params.get("message", {}))
         preview = make_message_preview(message_text)
@@ -177,18 +180,19 @@ class AuditingAgentWorker(AgentWorker):
                     f"Task {task_id} has already been processed (state: {task['status']['state']})"
                 )
             await self.storage.update_task(task_id, state="working")
+            await self.publish_status(task_id, context_id, "working")
+
+            # Save file attachments to disk *before* fasta2a converts the
+            # history — A2A v1 ``raw`` parts and legacy ``kind: file`` parts
+            # must not reach ``build_message_history`` (non-image bytes
+            # become BinaryContent the model adapter rejects, and incomplete
+            # legacy shapes raise Unsupported part). Paths are the contract
+            # for the guest's read_file / grep / glob tools.
+            saved_paths = materialize_inbound_files(task, context_id)
+            scrub_file_parts_from_task(task)
 
             history = await self.storage.load_context(context_id) or []
             history.extend(self.build_message_history(task.get("history", [])))
-
-            # Save any FilePart-with-bytes attachments to disk so the
-            # guest's path-based tools (read_file / grep / glob) can
-            # use them, then strip the now-redundant BinaryContent
-            # entries that fasta2a synthesized. Model adapters reject
-            # most non-image mime types (text/csv, application/octet-
-            # stream, etc.) so we cannot pass the raw bytes through to
-            # the underlying model — paths are the contract.
-            saved_paths = materialize_inbound_files(task, context_id)
             history = strip_binary_content_from_history(history)
             if saved_paths:
                 history.append(
@@ -197,15 +201,15 @@ class AuditingAgentWorker(AgentWorker):
                     )
                 )
 
+            artifact_id = str(uuid.uuid4())
             try:
-                result = await self.agent.run(message_history=history)  # type: ignore[arg-type]
+                result, streamed = await self._run_agent(
+                    task_id, context_id, artifact_id, history
+                )
             except Exception:
                 await self.storage.update_task(task_id, state="failed")
                 raise
 
-            # ``AgentRunResult.usage`` is a property as of pydantic-ai
-            # 0.1+ (calling it raises a deprecation warning and will
-            # break in a future release).
             usage = result.usage
             tokens_in = int(getattr(usage, "input_tokens", 0) or 0)
             tokens_out = int(getattr(usage, "output_tokens", 0) or 0)
@@ -222,17 +226,20 @@ class AuditingAgentWorker(AgentWorker):
                         Message(
                             role="agent",
                             parts=a2a_parts,
-                            kind="message",
                             message_id=str(uuid.uuid4()),
                         )
                     )
             artifacts = self.build_artifacts(result.output)
+            if streamed and artifacts:
+                artifacts[0]["artifact_id"] = artifact_id
             await self.storage.update_task(
                 task_id,
                 state="completed",
                 new_artifacts=artifacts,
                 new_messages=a2a_messages,
             )
+            for artifact in artifacts:
+                await self.publish_artifact(task_id, context_id, artifact)
         except Exception as exc:  # pragma: no cover - parity with parent
             state = "failed"
             logging.getLogger("jac.a2a").exception("guest run_task failed: %s", exc)
@@ -541,12 +548,14 @@ class A2AServer:
         # constructor's middleware= arg.
         middleware = self._build_middleware(token=token, unsafe=unsafe)
 
+        # Security schemes are advertised via our custom card route
+        # (card_bytes above) — agent_to_a2a does not accept them as kwargs.
         app = agent_to_a2a(
             self._guest_agent,
             storage=storage,
             broker=broker,
             name=card["name"],
-            url=card["url"],
+            url=card_url(card),
             version=card["version"],
             description=card.get("description"),
             skills=list(card.get("skills", [])),
@@ -591,7 +600,8 @@ def _extract_text(message: Message) -> str:
     parts = message.get("parts", []) if isinstance(message, dict) else []
     chunks: list[str] = []
     for part in parts:
-        if isinstance(part, dict) and part.get("kind") == "text":
+        # fasta2a 2 / A2A v1: text parts are flat ``{text: ...}`` (no ``kind``).
+        if isinstance(part, dict) and "text" in part and "raw" not in part:
             chunks.append(str(part.get("text", "")))
     return " ".join(chunks)
 

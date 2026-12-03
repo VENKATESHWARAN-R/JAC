@@ -81,7 +81,7 @@ def test_server_lifecycle_card_and_auth(tmp_path, monkeypatch, free_port: int):
                 assert card_resp.status_code == 200
                 card = card_resp.json()
                 assert card["name"] == "jac-test"
-                assert card["url"] == info.url
+                assert card["supportedInterfaces"][0]["url"] == info.url
                 # Auth is advertised
                 assert "securitySchemes" in card
 
@@ -95,9 +95,8 @@ def test_server_lifecycle_card_and_auth(tmp_path, monkeypatch, free_port: int):
                         "params": {
                             "message": {
                                 "role": "user",
-                                "parts": [{"kind": "text", "text": "hi"}],
-                                "kind": "message",
-                                "message_id": "m1",
+                                "parts": [{"text": "hi"}],
+                                "messageId": "m1",
                             }
                         },
                     },
@@ -119,9 +118,8 @@ def test_server_lifecycle_card_and_auth(tmp_path, monkeypatch, free_port: int):
                         "params": {
                             "message": {
                                 "role": "user",
-                                "parts": [{"kind": "text", "text": "hi"}],
-                                "kind": "message",
-                                "message_id": "m2",
+                                "parts": [{"text": "hi"}],
+                                "messageId": "m2",
                             }
                         },
                     },
@@ -164,9 +162,8 @@ def test_server_unsafe_omits_auth_and_accepts_anyone(tmp_path, monkeypatch, free
                         "params": {
                             "message": {
                                 "role": "user",
-                                "parts": [{"kind": "text", "text": "hi"}],
-                                "kind": "message",
-                                "message_id": "m1",
+                                "parts": [{"text": "hi"}],
+                                "messageId": "m1",
                             }
                         },
                     },
@@ -348,25 +345,14 @@ def test_inbound_file_part_lands_under_guest_uploads(tmp_path, monkeypatch, free
                 "params": {
                     "message": {
                         "role": "user",
-                        "kind": "message",
                         "messageId": "m1",
                         "contextId": "ctx-upload-test",
                         "parts": [
-                            {"kind": "text", "text": "summarize this csv"},
+                            {"text": "summarize this csv"},
                             {
-                                "kind": "file",
-                                "file": {
-                                    "name": "data.csv",
-                                    "mimeType": "text/csv",
-                                    "bytes": _b64.b64encode(csv_bytes).decode("ascii"),
-                                },
-                                # Belt-and-braces: filename in metadata too —
-                                # fasta2a 0.6.1's FileWithBytes TypedDict
-                                # omits `name`, so its request validator
-                                # strips it. Real a2a_call sends both fields;
-                                # mirror that here so the server-side
-                                # materialize finds the original filename.
-                                "metadata": {"filename": "data.csv"},
+                                "raw": _b64.b64encode(csv_bytes).decode("ascii"),
+                                "filename": "data.csv",
+                                "mediaType": "text/csv",
                             },
                         ],
                     }
@@ -422,7 +408,7 @@ def test_fasta2a_worker_private_method_still_exists():
     ``AuditingAgentWorker`` (server.py) forks fasta2a's
     ``AgentWorker.run_task`` and calls the *private*
     ``_response_parts_to_a2a`` to convert model output to A2A parts.
-    fasta2a is pinned ``<0.7`` precisely because that private surface
+    fasta2a is pinned ``<3`` precisely because that private surface
     could move; if this assertion fails after a dependency bump, review
     the fork in ``capabilities/a2a/server.py`` before raising the ceiling.
     """

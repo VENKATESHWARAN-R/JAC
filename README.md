@@ -4,7 +4,7 @@
 
 JAC wraps a large language model with the things a model can't do on its own: read and edit your files, run commands, search the web, remember decisions across sessions, and hand big jobs to helper agents — asking before it touches anything that changes your workspace.
 
-> **Status:** v0.9.1 · pre-release · local-first · single-user. Latest: install-path pin for pydantic-ai 1.x (keeps `uv tool install` working) plus the local **web UI** and **SDK control plane**. Full history: [changelog](https://venkateshwaran-r.github.io/JAC/changelog/) · [progress](https://venkateshwaran-r.github.io/JAC/progress/).
+> **Status:** v0.10.0 · pre-release · local-first · single-user. Latest: **Pydantic AI 2.x** + **fasta2a 2.x** migration, plus the local **web UI** and **SDK control plane**. Full history: [changelog](https://venkateshwaran-r.github.io/JAC/changelog/) · [progress](https://venkateshwaran-r.github.io/JAC/progress/).
 
 ## What it is
 

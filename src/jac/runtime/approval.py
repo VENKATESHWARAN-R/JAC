@@ -107,7 +107,11 @@ def make_approval_handler(bus: EventBus) -> HandleDeferredToolCalls[Any]:
                     approvals[call.tool_call_id] = ToolDenied(message=mode_deny_message())
                 continue
 
-            args = _coerce_args(call.args)
+            # PAI 2.71+: validated_args holds post-validation arg dicts keyed
+            # by tool_call_id. Prefer them for the approval panel when present.
+            validated = getattr(requests, "validated_args", None) or {}
+            raw_args = validated.get(call.tool_call_id, call.args)
+            args = _coerce_args(raw_args)
             reason = args.get("reason")
             # JAC tools structurally always carry ``reason: str`` (the
             # @jac_tool guard). So an approval call that arrives *without*

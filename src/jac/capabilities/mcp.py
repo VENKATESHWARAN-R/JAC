@@ -351,6 +351,9 @@ def _build_server_toolset(
             init_timeout=init_timeout,
             tool_error_behavior="error",
             process_tool_call=_mcp_error_to_result,
+            # PAI 2 defaults prefer_tasks=True; keep classic tool calls until
+            # we wire MCP tasks into JAC's HITL UX deliberately.
+            prefer_tasks=False,
         )
     url = raw.get("url")
     if url:
@@ -361,6 +364,7 @@ def _build_server_toolset(
             init_timeout=init_timeout,
             tool_error_behavior="error",
             process_tool_call=_mcp_error_to_result,
+            prefer_tasks=False,
         )
     raise ValueError("server entry has neither 'command' (stdio) nor 'url' (http/sse)")
 
